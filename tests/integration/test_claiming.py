@@ -90,7 +90,7 @@ async def test_a_named_concurrency_key_serializes_execution(
         )
 
         await queue.storage.complete(
-            connection, job_id=keyed[0].job.id, lease_token=keyed[0].lease_token
+            connection, job_id=keyed[0].job.id, lease_token=keyed[0].token
         )
         after = await queue.storage.claim(
             connection,
