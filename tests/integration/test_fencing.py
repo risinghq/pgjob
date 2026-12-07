@@ -62,19 +62,19 @@ async def test_a_stale_token_cannot_complete_the_newer_attempt(
         )[0]
         assert fresh.job.id == job.id
         assert fresh.job.attempt == 2
-        assert fresh.lease_token != stale.lease_token
+        assert fresh.token != stale.token
 
         # The stalled worker wakes up and tries to finish. Every write it can
         # make is fenced off by the token check.
         with pytest.raises(LeaseLost):
             await queue.storage.complete(
-                connection, job_id=job.id, lease_token=stale.lease_token
+                connection, job_id=job.id, lease_token=stale.token
             )
         with pytest.raises(LeaseLost):
             await queue.storage.fail_terminal(
                 connection,
                 job_id=job.id,
-                lease_token=stale.lease_token,
+                lease_token=stale.token,
                 error_type="Boom",
                 error_message="stale worker failing the job",
             )
@@ -82,14 +82,14 @@ async def test_a_stale_token_cannot_complete_the_newer_attempt(
             await queue.storage.cancel_leased(
                 connection,
                 job_id=job.id,
-                lease_token=stale.lease_token,
+                lease_token=stale.token,
                 reason="stale worker cancelling the job",
             )
         with pytest.raises(LeaseLost):
             await queue.storage.heartbeat(
                 connection,
                 job_id=job.id,
-                lease_token=stale.lease_token,
+                lease_token=stale.token,
                 lease_seconds=60,
             )
 
@@ -98,10 +98,10 @@ async def test_a_stale_token_cannot_complete_the_newer_attempt(
         assert during is not None
         assert during.state == JobState.LEASED
         assert during.worker_id == "successor"
-        assert during.lease_token == fresh.lease_token
+        assert during.lease_token == fresh.token
 
         finished = await queue.storage.complete(
-            connection, job_id=job.id, lease_token=fresh.lease_token
+            connection, job_id=job.id, lease_token=fresh.token
         )
         assert finished.state == JobState.SUCCEEDED
 
@@ -110,8 +110,8 @@ async def test_a_stale_token_cannot_complete_the_newer_attempt(
         AttemptOutcome.LEASE_EXPIRED,
         AttemptOutcome.SUCCEEDED,
     ]
-    assert attempts[0].lease_token == stale.lease_token
-    assert attempts[1].lease_token == fresh.lease_token
+    assert attempts[0].lease_token == stale.token
+    assert attempts[1].lease_token == fresh.token
 
 
 async def test_a_stale_token_cannot_reopen_a_finished_job(
@@ -143,15 +143,13 @@ async def test_a_stale_token_cannot_reopen_a_finished_job(
                 lease_seconds=60,
             )
         )[0]
-        await queue.storage.complete(
-            connection, job_id=job.id, lease_token=fresh.lease_token
-        )
+        await queue.storage.complete(connection, job_id=job.id, lease_token=fresh.token)
 
         with pytest.raises(LeaseLost):
             await queue.storage.reschedule(
                 connection,
                 job_id=job.id,
-                lease_token=stale.lease_token,
+                lease_token=stale.token,
                 retry_at=fresh.leased_until,
                 error_type="Boom",
                 error_message="stale worker retrying a finished job",

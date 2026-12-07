@@ -8,7 +8,7 @@ import uuid
 import asyncpg
 
 from rqueue import Job, Queue
-from rqueue.storage import ClaimedJob
+from rqueue.models import Lease
 
 
 async def test_many_direct_claimers_do_not_duplicate_or_starve(
@@ -38,7 +38,7 @@ async def test_many_direct_claimers_do_not_duplicate_or_starve(
                     await queue.storage.complete(
                         connection,
                         job_id=entry.job.id,
-                        lease_token=entry.lease_token,
+                        lease_token=entry.token,
                     )
             if batch:
                 async with claimed_lock:
@@ -70,7 +70,7 @@ async def test_burst_enqueue_and_claim_keeps_one_concurrency_key_active(
 
     jobs = await asyncio.gather(*(produce(i) for i in range(40)))
 
-    async def claim(worker: str) -> list[ClaimedJob]:
+    async def claim(worker: str) -> list[Lease]:
         async with pool.acquire() as connection:
             return await queue.storage.claim(
                 connection,

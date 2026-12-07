@@ -449,7 +449,7 @@ async def test_retention_cleanup_removes_only_old_terminal_jobs(
             await queue.storage.complete(
                 connection,
                 job_id=claimed[0].job.id,
-                lease_token=claimed[0].lease_token,
+                lease_token=claimed[0].token,
             )
             del job_id
 
@@ -498,13 +498,13 @@ async def test_purge_can_be_narrowed_to_particular_states(
             entry = claimed[0]
             if terminal == "complete":
                 await queue.storage.complete(
-                    connection, job_id=entry.job.id, lease_token=entry.lease_token
+                    connection, job_id=entry.job.id, lease_token=entry.token
                 )
             else:
                 await queue.storage.fail_terminal(
                     connection,
                     job_id=entry.job.id,
-                    lease_token=entry.lease_token,
+                    lease_token=entry.token,
                     error_type="Boom",
                     error_message="kept for triage",
                 )
@@ -579,7 +579,7 @@ async def test_the_provisioned_app_role_is_least_privilege(
             await allowed.storage.complete(
                 connection,
                 job_id=claimed[0].job.id,
-                lease_token=claimed[0].lease_token,
+                lease_token=claimed[0].token,
             )
 
             # ... and DDL, deletion, and schema creation stay out of reach.
@@ -844,7 +844,7 @@ async def test_a_consume_only_role_cannot_enqueue(
             finished = await queue.storage.complete(
                 connection,
                 job_id=claimed[0].job.id,
-                lease_token=claimed[0].lease_token,
+                lease_token=claimed[0].token,
             )
             assert finished.state == JobState.SUCCEEDED
 

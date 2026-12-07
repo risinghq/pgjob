@@ -111,7 +111,7 @@ async def test_the_key_is_released_when_the_job_becomes_terminal(
                 connection, task="prepare", dedupe_key="sim:3", on_conflict="raise"
             )
         await queue.storage.complete(
-            connection, job_id=claimed[0].job.id, lease_token=claimed[0].lease_token
+            connection, job_id=claimed[0].job.id, lease_token=claimed[0].token
         )
         async with connection.transaction():
             second = await queue.enqueue(

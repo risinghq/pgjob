@@ -213,7 +213,7 @@ async def test_master_pipeline(
         assert blocked is not None and blocked.state == JobState.PENDING
 
         await storage.complete(
-            connection, job_id=first.id, lease_token=claimed[0].lease_token
+            connection, job_id=first.id, lease_token=claimed[0].token
         )
         released = await storage.claim(
             connection,
@@ -225,7 +225,7 @@ async def test_master_pipeline(
         )
         assert [entry.job.id for entry in released] == [second.id]
         await storage.complete(
-            connection, job_id=second.id, lease_token=released[0].lease_token
+            connection, job_id=second.id, lease_token=released[0].token
         )
 
     # -- 9. lease expiry, then a fencing rejection --------------------------
@@ -262,11 +262,11 @@ async def test_master_pipeline(
                 lease_seconds=60,
             )
         )[0]
-        assert successor.lease_token != stale.lease_token
+        assert successor.token != stale.token
 
         with pytest.raises(LeaseLost):
             await storage.complete(
-                connection, job_id=fenced.id, lease_token=stale.lease_token
+                connection, job_id=fenced.id, lease_token=stale.token
             )
         still_leased = await storage.get_job(connection, fenced.id)
         assert still_leased is not None
@@ -274,7 +274,7 @@ async def test_master_pipeline(
         assert still_leased.worker_id == "successor"
 
         await storage.complete(
-            connection, job_id=fenced.id, lease_token=successor.lease_token
+            connection, job_id=fenced.id, lease_token=successor.token
         )
         assert [
             record.outcome for record in await storage.attempts(connection, fenced.id)

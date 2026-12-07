@@ -26,20 +26,16 @@ from rqueue.errors import (
 )
 from rqueue.executor import bounded_default_executor
 from rqueue.limits import (
-    MAX_ERROR_MESSAGE_LENGTH,
-    MAX_ERROR_TYPE_LENGTH,
     MAX_WORKER_ID_LENGTH,
     QUEUE_WILDCARD,
-    truncate,
     validate_batch_size,
     validate_concurrency,
     validate_lease_seconds,
     validate_name,
 )
 from rqueue.metrics import MetricsSink, NullMetricsSink
-from rqueue.models import Job
+from rqueue.models import Job, JobState, Lease
 from rqueue.queue import Queue
-from rqueue.storage import ClaimedJob
 from rqueue.tasks import TaskRegistration
 
 __all__ = ["Worker"]
@@ -115,7 +111,7 @@ class Worker:
         self._running: dict[uuid.UUID, asyncio.Task[None]] = {}
         #: Leases this worker still owns. An entry survives its task only when
         #: the task was cancelled from outside.
-        self._leases: dict[uuid.UUID, ClaimedJob] = {}
+        self._leases: dict[uuid.UUID, Lease] = {}
         self._started = asyncio.Event()
         self._run_task: asyncio.Task[None] | None = None
         self._shutdown_timeout_override: float | None = None
@@ -287,8 +283,8 @@ class Worker:
                 instance=self.worker_id,
                 queue=self.queue.name,
             )
-            recovered = await self._storage.recover_expired_leases(
-                connection, queue=self.queue.name, limit=self.recovery_batch
+            recovered = await self.queue.recover_expired_leases(
+                connection, limit=self.recovery_batch
             )
             if recovered:
                 self.metrics.counter(
@@ -319,21 +315,13 @@ class Worker:
 
             started = time.monotonic()
             try:
-                claimed = await self._storage.claim(
+                claimed = await self.queue.claim(
                     connection,
-                    queue=self.queue.name,
                     worker_id=self.worker_id,
-                    tasks=sorted(self.queue.tasks),
+                    tasks=list(self.queue.tasks),
                     limit=min(capacity, self.batch_size),
                     lease_seconds=self.lease_duration,
                 )
-            except asyncpg.DeadlockDetectedError:
-                # Two workers took the same concurrency slots in opposite
-                # orders. Nothing was claimed.
-                self.logger.info(
-                    "rqueue: claim deadlocked on concurrency slots; retrying"
-                )
-                return 0
             finally:
                 self.metrics.timing(
                     "rqueue.claim.latency",
@@ -417,21 +405,20 @@ class Worker:
             if pending:
                 await asyncio.wait(pending, timeout=configured_grace)
 
-        for entry in list(self._leases.values()):
-            self._leases.pop(entry.job.id, None)
+        for lease in list(self._leases.values()):
+            self._leases.pop(lease.job.id, None)
             with contextlib.suppress(*DATABASE_ERRORS):
                 await self._safe_finalize(
-                    self._retry_now(
-                        entry.job,
-                        entry.lease_token,
+                    self._fail(
+                        lease,
                         "WorkerShutdown",
                         "worker stopped mid-attempt",
+                        retry_at=datetime.now(UTC),
                     )
                 )
 
-    async def _execute(self, claimed: ClaimedJob) -> None:
-        job = claimed.job
-        token = claimed.lease_token
+    async def _execute(self, lease: Lease) -> None:
+        job = lease.job
         cancel_event = asyncio.Event()
         lease_lost = asyncio.Event()
 
@@ -440,7 +427,7 @@ class Worker:
         except UnknownTask as exc:
             # Unregistered between the claim filter and here.
             await self._safe_finalize(
-                self._fail_terminal(job, token, "UnknownTask", str(exc))
+                self._fail(lease, "UnknownTask", str(exc), retry=False)
             )
             self._leases.pop(job.id, None)
             return
@@ -458,10 +445,7 @@ class Worker:
                 "rqueue: payload for job %s failed to decode", job.id, exc_info=True
             )
             await self._safe_finalize(
-                self._fail_terminal(job, token, "PayloadDecodeError", _describe(exc))
-            )
-            self.metrics.counter(
-                "rqueue.job.failed", queue=self.queue.name, task=job.task
+                self._fail(lease, "PayloadDecodeError", _describe(exc), retry=False)
             )
             self._leases.pop(job.id, None)
             return
@@ -474,7 +458,7 @@ class Worker:
             max_attempts=job.max_attempts,
             retry=registration.retry,
             metadata=job.metadata,
-            heartbeat=lambda: self._beat(job, token, cancel_event),
+            heartbeat=lambda: self._beat(lease, cancel_event),
             cancel_event=cancel_event,
             logger=self.logger,
         )
@@ -484,7 +468,7 @@ class Worker:
             name=f"rqueue-handler-{job.id}",
         )
         beat_task = asyncio.create_task(
-            self._heartbeat_loop(job, token, cancel_event, lease_lost, handler_task),
+            self._heartbeat_loop(lease, cancel_event, lease_lost, handler_task),
             name=f"rqueue-heartbeat-{job.id}",
         )
 
@@ -501,10 +485,7 @@ class Worker:
                     )
                 elif cancel_event.is_set():
                     await self._safe_finalize(
-                        self._cancel(job, token, "cancelled by request")
-                    )
-                    self.metrics.counter(
-                        "rqueue.job.cancelled", queue=self.queue.name, task=job.task
+                        self._cancel(lease, "cancelled by request")
                     )
                 else:
                     # Shutdown past the grace period. The lease stays in
@@ -512,9 +493,9 @@ class Worker:
                     handler_task.cancel()
                     handed_back = True
             except Exception as exc:
-                await self._on_exception(job, token, registration, context, exc)
+                await self._on_exception(lease, context, exc)
             else:
-                await self._safe_finalize(self._succeed(job, token))
+                await self._safe_finalize(self._succeed(lease))
         finally:
             beat_task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -548,81 +529,34 @@ class Worker:
             await registration.handler(payload, context)
 
     async def _on_exception(
-        self,
-        job: Job,
-        token: uuid.UUID,
-        registration: TaskRegistration,
-        context: TaskContext,
-        exc: BaseException,
+        self, lease: Lease, context: TaskContext, exc: BaseException
     ) -> None:
-        will_retry = context.will_retry(exc)
-        if isinstance(exc, Retry):
-            if not will_retry:
-                # The job's budget is spent, and a pending row with no budget
-                # left matches no claim.
-                await self._safe_finalize(
-                    self._fail_terminal(job, token, "Retry", _describe(exc))
-                )
-                self.metrics.counter(
-                    "rqueue.job.failed", queue=self.queue.name, task=job.task
-                )
-                return
-            await self._safe_finalize(
-                self._reschedule(
-                    job,
-                    token,
-                    _retry_instant(exc, registration, job),
-                    "Retry",
-                    _describe(exc),
-                )
-            )
-            self.metrics.counter(
-                "rqueue.job.retried", queue=self.queue.name, task=job.task
-            )
-            return
+        job = lease.job
         if isinstance(exc, CancelJob):
-            await self._safe_finalize(self._cancel(job, token, _describe(exc)))
-            self.metrics.counter(
-                "rqueue.job.cancelled", queue=self.queue.name, task=job.task
-            )
+            await self._safe_finalize(self._cancel(lease, _describe(exc)))
             return
-
-        self.logger.warning(
-            "rqueue: job %s attempt %d raised %s",
-            job.id,
-            job.attempt,
-            type(exc).__name__,
-            exc_info=exc,
-        )
-        if not will_retry:
-            await self._safe_finalize(
-                self._fail_terminal(job, token, type(exc).__name__, _describe(exc))
-            )
-            self.metrics.counter(
-                "rqueue.job.failed", queue=self.queue.name, task=job.task
-            )
-            return
-
-        await self._safe_finalize(
-            self._reschedule(
-                job,
-                token,
-                registration.retry.next_attempt_at(job.attempt),
+        if not isinstance(exc, Retry):
+            self.logger.warning(
+                "rqueue: job %s attempt %d raised %s",
+                job.id,
+                job.attempt,
                 type(exc).__name__,
+                exc_info=exc,
+            )
+        await self._safe_finalize(
+            self._fail(
+                lease,
+                "Retry" if isinstance(exc, Retry) else type(exc).__name__,
                 _describe(exc),
+                retry=context.will_retry(exc),
+                retry_at=_retry_instant(exc) if isinstance(exc, Retry) else None,
             )
         )
-        self.metrics.counter("rqueue.job.retried", queue=self.queue.name, task=job.task)
 
-    async def _beat(
-        self, job: Job, token: uuid.UUID, cancel_event: asyncio.Event
-    ) -> bool:
+    async def _beat(self, lease: Lease, cancel_event: asyncio.Event) -> bool:
         async with self.queue.pool.acquire() as connection:
-            requested = await self._storage.heartbeat(
-                connection,
-                job_id=job.id,
-                lease_token=token,
-                lease_seconds=self.lease_duration,
+            requested = await self.queue.heartbeat(
+                connection, lease, lease_seconds=self.lease_duration
             )
         if requested:
             cancel_event.set()
@@ -630,8 +564,7 @@ class Worker:
 
     async def _heartbeat_loop(
         self,
-        job: Job,
-        token: uuid.UUID,
+        lease: Lease,
         cancel_event: asyncio.Event,
         lease_lost: asyncio.Event,
         handler_task: asyncio.Task[None],
@@ -639,7 +572,7 @@ class Worker:
         while True:
             await asyncio.sleep(self.heartbeat_interval)
             try:
-                requested = await self._beat(job, token, cancel_event)
+                requested = await self._beat(lease, cancel_event)
             except LeaseLost:
                 # Another attempt owns the job; this result cannot be written.
                 lease_lost.set()
@@ -649,7 +582,7 @@ class Worker:
                 # An outage must not cancel a healthy handler.
                 self.logger.warning(
                     "rqueue: heartbeat for job %s failed; will retry",
-                    job.id,
+                    lease.job.id,
                     exc_info=True,
                 )
                 continue
@@ -657,59 +590,42 @@ class Worker:
                 handler_task.cancel()
                 return
 
-    async def _succeed(self, job: Job, token: uuid.UUID) -> None:
+    async def _succeed(self, lease: Lease) -> None:
         async with self.queue.pool.acquire() as connection:
-            await self._storage.complete(connection, job_id=job.id, lease_token=token)
+            await self.queue.complete(connection, lease)
         self.metrics.counter(
-            "rqueue.job.succeeded", queue=self.queue.name, task=job.task
+            "rqueue.job.succeeded", queue=self.queue.name, task=lease.job.task
         )
 
-    async def _fail_terminal(
-        self, job: Job, token: uuid.UUID, error_type: str, message: str
-    ) -> None:
-        async with self.queue.pool.acquire() as connection:
-            await self._storage.fail_terminal(
-                connection,
-                job_id=job.id,
-                lease_token=token,
-                error_type=_bound_type(error_type),
-                error_message=_bound_message(message) or error_type,
-            )
-
-    async def _cancel(self, job: Job, token: uuid.UUID, reason: str) -> None:
-        async with self.queue.pool.acquire() as connection:
-            await self._storage.cancel_leased(
-                connection,
-                job_id=job.id,
-                lease_token=token,
-                reason=_bound_message(reason) or "cancelled",
-            )
-
-    async def _reschedule(
+    async def _fail(
         self,
-        job: Job,
-        token: uuid.UUID,
-        retry_at: datetime,
+        lease: Lease,
         error_type: str,
         message: str,
+        *,
+        retry: bool = True,
+        retry_at: datetime | None = None,
     ) -> None:
         async with self.queue.pool.acquire() as connection:
-            await self._storage.reschedule(
+            job = await self.queue.fail(
                 connection,
-                job_id=job.id,
-                lease_token=token,
+                lease,
+                error_type=error_type,
+                message=message,
+                retry=retry,
                 retry_at=retry_at,
-                error_type=_bound_type(error_type),
-                error_message=_bound_message(message) or error_type,
             )
+        outcome = "retried" if job.state is JobState.PENDING else "failed"
+        self.metrics.counter(
+            f"rqueue.job.{outcome}", queue=self.queue.name, task=job.task
+        )
 
-    async def _retry_now(
-        self, job: Job, token: uuid.UUID, error_type: str, message: str
-    ) -> None:
-        if job.attempt >= job.max_attempts:
-            await self._fail_terminal(job, token, error_type, message)
-            return
-        await self._reschedule(job, token, datetime.now(UTC), error_type, message)
+    async def _cancel(self, lease: Lease, reason: str) -> None:
+        async with self.queue.pool.acquire() as connection:
+            await self.queue.cancel(connection, lease, reason=reason)
+        self.metrics.counter(
+            "rqueue.job.cancelled", queue=self.queue.name, task=lease.job.task
+        )
 
     async def _safe_finalize(self, coro: Awaitable[None]) -> None:
         """Run one finalizing write, tolerating a lease we no longer hold.
@@ -736,22 +652,15 @@ def _describe(exc: BaseException) -> str:
     return f"{type(exc).__name__}: {text}" if text else type(exc).__name__
 
 
-def _bound_message(message: str | None) -> str | None:
-    return truncate(message, MAX_ERROR_MESSAGE_LENGTH)
-
-
-def _bound_type(error_type: str) -> str:
-    return truncate(error_type, MAX_ERROR_TYPE_LENGTH) or "Error"
-
-
-def _retry_instant(exc: Retry, registration: TaskRegistration, job: Job) -> datetime:
+def _retry_instant(exc: Retry) -> datetime | None:
+    """When a :class:`Retry` asks to run again; None means the policy decides."""
     if exc.at is not None:
         return exc.at
-    if exc.delay is not None:
-        seconds = (
-            exc.delay.total_seconds()
-            if isinstance(exc.delay, timedelta)
-            else float(exc.delay)
-        )
-        return datetime.now(UTC) + timedelta(seconds=max(seconds, 0.0))
-    return registration.retry.next_attempt_at(job.attempt)
+    if exc.delay is None:
+        return None
+    seconds = (
+        exc.delay.total_seconds()
+        if isinstance(exc.delay, timedelta)
+        else float(exc.delay)
+    )
+    return datetime.now(UTC) + timedelta(seconds=max(seconds, 0.0))

@@ -125,6 +125,20 @@ class Job:
 
 
 @dataclass(frozen=True, slots=True)
+class Lease:
+    """One claimed attempt: the job and the token that authorizes its writes.
+
+    A lease is plain data. A process that did not claim the job, such as an
+    API server acting for a remote worker, rebuilds it from the job id and
+    token with :meth:`rqueue.Queue.lease`.
+    """
+
+    job: Job
+    token: uuid.UUID
+    leased_until: datetime
+
+
+@dataclass(frozen=True, slots=True)
 class Attempt:
     """One immutable attempt record."""
 

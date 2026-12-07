@@ -7,7 +7,9 @@ from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING, Any, Literal
+from typing import Any, Literal
+
+import asyncpg
 
 from rqueue.errors import (
     AlreadyEnqueued,
@@ -19,9 +21,15 @@ from rqueue.limits import (
     MAX_CONCURRENCY_KEY_LENGTH,
     MAX_DEDUPE_KEY_LENGTH,
     MAX_ENQUEUE_BATCH,
+    MAX_ERROR_MESSAGE_LENGTH,
+    MAX_ERROR_TYPE_LENGTH,
     MAX_QUEUE_NAME_LENGTH,
     MAX_TASK_NAME_LENGTH,
+    MAX_WORKER_ID_LENGTH,
+    truncate,
+    validate_batch_size,
     validate_key,
+    validate_lease_seconds,
     validate_max_attempts,
     validate_metadata,
     validate_name,
@@ -30,7 +38,7 @@ from rqueue.limits import (
     validate_scheduled_at,
     validate_timeout,
 )
-from rqueue.models import Job, JobRequest, JobState, QueueStats
+from rqueue.models import Job, JobRequest, JobState, Lease, QueueStats
 from rqueue.retry import RetryPolicy, RetryPolicyData
 from rqueue.storage import JobInsert, Storage
 from rqueue.tasks import (
@@ -41,9 +49,6 @@ from rqueue.tasks import (
     _require_retry_policy,
     identity_decoder,
 )
-
-if TYPE_CHECKING:
-    import asyncpg
 
 __all__ = ["ConflictMode", "Queue"]
 
@@ -495,6 +500,159 @@ class Queue:
             ),
             raise_on_conflict=request.on_conflict == "raise",
         )
+
+    async def claim(
+        self,
+        connection: asyncpg.Connection,
+        *,
+        worker_id: str,
+        tasks: Sequence[str],
+        limit: int = 1,
+        lease_seconds: float = 30.0,
+    ) -> list[Lease]:
+        """Lease up to ``limit`` due jobs of ``tasks`` to ``worker_id``.
+
+        Each lease lasts ``lease_seconds`` unless :meth:`heartbeat` extends it.
+        When the lease lapses, the next worker tick returns the job to
+        ``pending``, and every write under the old token raises
+        :class:`~rqueue.errors.LeaseLost`.
+        """
+        worker_id = validate_name(
+            worker_id, kind="worker_id", max_length=MAX_WORKER_ID_LENGTH
+        )
+        try:
+            return await self.storage.claim(
+                connection,
+                queue=self.name,
+                worker_id=worker_id,
+                tasks=sorted(set(tasks)),
+                limit=validate_batch_size(limit),
+                lease_seconds=validate_lease_seconds(lease_seconds),
+            )
+        except asyncpg.DeadlockDetectedError:
+            # Two claims took the same concurrency slots in opposite orders.
+            # The claim's transaction rolled back, so nothing was leased.
+            return []
+
+    async def lease(
+        self,
+        connection: asyncpg.Connection,
+        *,
+        job_id: uuid.UUID,
+        token: uuid.UUID,
+    ) -> Lease:
+        """Rebuild the lease that ``token`` holds on ``job_id``.
+
+        Raises :class:`~rqueue.errors.LeaseLost` when the token is no longer
+        current: the job finished, its lease expired, or another attempt took
+        it.
+        """
+        return await self.storage.get_lease(
+            connection, job_id=job_id, lease_token=token
+        )
+
+    async def heartbeat(
+        self,
+        connection: asyncpg.Connection,
+        lease: Lease,
+        *,
+        lease_seconds: float = 30.0,
+    ) -> bool:
+        """Extend the lease to ``lease_seconds`` from now.
+
+        Returns whether someone asked to cancel the job. Raises
+        :class:`~rqueue.errors.LeaseLost` when the token is no longer current.
+        """
+        return await self.storage.heartbeat(
+            connection,
+            job_id=lease.job.id,
+            lease_token=lease.token,
+            lease_seconds=validate_lease_seconds(lease_seconds),
+        )
+
+    async def complete(self, connection: asyncpg.Connection, lease: Lease) -> Job:
+        """Mark the leased job succeeded."""
+        return await self.storage.complete(
+            connection, job_id=lease.job.id, lease_token=lease.token
+        )
+
+    async def fail(
+        self,
+        connection: asyncpg.Connection,
+        lease: Lease,
+        *,
+        error_type: str,
+        message: str,
+        retry: bool = True,
+        retry_at: datetime | None = None,
+    ) -> Job:
+        """End this attempt with an error.
+
+        With ``retry`` and attempts left, the job returns to ``pending`` at
+        ``retry_at``, or after the backoff of the job's retry policy when
+        ``retry_at`` is None. Otherwise it fails for good. The returned job's
+        state says which happened.
+        """
+        job = lease.job
+        error_type = truncate(error_type, MAX_ERROR_TYPE_LENGTH) or "Error"
+        message = truncate(message, MAX_ERROR_MESSAGE_LENGTH) or error_type
+        if not retry or job.attempt >= job.max_attempts:
+            return await self.storage.fail_terminal(
+                connection,
+                job_id=job.id,
+                lease_token=lease.token,
+                error_type=error_type,
+                error_message=message,
+            )
+        return await self.storage.reschedule(
+            connection,
+            job_id=job.id,
+            lease_token=lease.token,
+            retry_at=(
+                retry_at
+                if retry_at is not None
+                else self._retry_policy_for(job).next_attempt_at(job.attempt)
+            ),
+            error_type=error_type,
+            error_message=message,
+        )
+
+    async def cancel(
+        self, connection: asyncpg.Connection, lease: Lease, *, reason: str
+    ) -> Job:
+        """Mark the leased job cancelled."""
+        return await self.storage.cancel_leased(
+            connection,
+            job_id=lease.job.id,
+            lease_token=lease.token,
+            reason=truncate(reason, MAX_ERROR_MESSAGE_LENGTH) or "cancelled",
+        )
+
+    async def recover_expired_leases(
+        self, connection: asyncpg.Connection, *, limit: int = 100
+    ) -> list[uuid.UUID]:
+        """Return jobs whose lease lapsed to ``pending``, or end them.
+
+        A job with no attempts left fails, and one with a cancel request is
+        cancelled. Every running ``Worker`` on the queue does this each tick;
+        a process that only uses :meth:`claim` calls it on a timer.
+        """
+        return await self.storage.recover_expired_leases(
+            connection, queue=self.name, limit=validate_batch_size(limit)
+        )
+
+    def _retry_policy_for(self, job: Job) -> RetryPolicy:
+        # The row's numeric settings are authoritative: another process with
+        # other defaults may have enqueued the job.
+        if job.retry_policy is not None:
+            return job.retry_policy.to_policy()
+        registration = self._tasks.get(job.task)
+        if registration is not None:
+            return registration.retry
+        declaration = self._declarations.get(job.task)
+        if declaration is not None:
+            return declaration.retry
+        return self.default_retry
 
     @asynccontextmanager
     async def connection(self) -> AsyncIterator[asyncpg.Connection]:

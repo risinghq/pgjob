@@ -10,6 +10,8 @@ each.
    business code free of the queue import.
 4. [Running a worker](worker.md): start, stop, and drain a worker, and run
    blocking work.
+   [Leasing jobs without a Worker](leases.md): claim, heartbeat and finish
+   jobs that run elsewhere.
 5. [Keys](keys.md): `dedupe_key` and `concurrency_key`.
 6. [Ordering](ordering.md): the order in which jobs are claimed.
 7. [Retries, timeouts, and cancellation](retries.md)

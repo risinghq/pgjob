@@ -38,13 +38,14 @@ from rqueue.models import (
     Attempt,
     Job,
     JobState,
+    Lease,
     QueuePause,
     QueueStats,
     Schedule,
 )
 from rqueue.retry import RetryPolicyData
 
-__all__ = ["ClaimedJob", "JobInsert", "Storage"]
+__all__ = ["JobInsert", "Storage"]
 
 _JOB_FIELDS: Final = (
     "id",
@@ -138,15 +139,6 @@ class JobInsert:
     raise_on_conflict: bool
 
 
-@dataclass(frozen=True, slots=True)
-class ClaimedJob:
-    """A job plus the lease token that authorizes writes to this attempt."""
-
-    job: Job
-    lease_token: uuid.UUID
-    leased_until: datetime
-
-
 class Storage:
     """Static, parameterized SQL for one schema."""
 
@@ -197,7 +189,7 @@ class Storage:
         tasks: Sequence[str],
         limit: int,
         lease_seconds: float,
-    ) -> list[ClaimedJob]:
+    ) -> list[Lease]:
         """Lease up to ``limit`` due jobs for ``worker_id``.
 
         One short transaction, never held across user code. Candidate rows
@@ -255,7 +247,7 @@ class Storage:
             rows = await connection.fetch(
                 self._sql.lease_jobs, ids, tokens, worker_id, lease_seconds
             )
-            claimed: list[ClaimedJob] = []
+            claimed: list[Lease] = []
             malformed_leased: list[tuple[uuid.UUID, uuid.UUID, str]] = []
             for row in rows:
                 leased_policy_error = malformed.get(row["id"])
@@ -265,9 +257,9 @@ class Storage:
                     )
                 else:
                     claimed.append(
-                        ClaimedJob(
+                        Lease(
                             job=Job.from_row(row),
-                            lease_token=row["lease_token"],
+                            token=row["lease_token"],
                             leased_until=row["leased_until"],
                         )
                     )
@@ -447,6 +439,25 @@ class Storage:
         """
         rows = await connection.fetch(self._sql.recover_expired, queue, limit)
         return [row["id"] for row in rows]
+
+    async def get_lease(
+        self,
+        connection: asyncpg.Connection,
+        *,
+        job_id: uuid.UUID,
+        lease_token: uuid.UUID,
+    ) -> Lease:
+        """Return the current lease, or raise :class:`LeaseLost`."""
+        row = await connection.fetchrow(self._sql.get_lease, job_id, lease_token)
+        if row is None:
+            raise LeaseLost(
+                f"job {job_id} is no longer leased under token {lease_token}"
+            )
+        return Lease(
+            job=Job.from_row(row),
+            token=row["lease_token"],
+            leased_until=row["leased_until"],
+        )
 
     async def get_job(
         self, connection: asyncpg.Connection, job_id: uuid.UUID
@@ -910,21 +921,36 @@ class _Statements:
             WHERE id = $1 AND state = 'pending'
         """
 
+        # Not an `ON CONFLICT DO UPDATE ... WHERE expired` upsert: PostgreSQL
+        # checks the update policy's USING clause against the conflicting row
+        # before that WHERE (enforced from 18.7), so a live slot held by another
+        # role raised an RLS error instead of reading as taken. A plain UPDATE
+        # filters rows by policy silently, and DO NOTHING checks no update
+        # policy. A takeover also takes over the slot's ownership.
         self.acquire_slot = f"""
-            INSERT INTO {slots} (
-                queue, key, job_id, lease_token, worker_id, leased_until
+            WITH taken AS (
+                UPDATE {slots}
+                SET job_id = $3,
+                    lease_token = $4,
+                    worker_id = $5,
+                    acquired_at = now(),
+                    leased_until = now() + make_interval(secs => $6),
+                    role_name = current_user
+                WHERE queue = $1 AND key = $2 AND leased_until <= now()
+                RETURNING key
+            ),
+            inserted AS (
+                INSERT INTO {slots} (
+                    queue, key, job_id, lease_token, worker_id, leased_until
+                )
+                SELECT $1, $2, $3, $4, $5, now() + make_interval(secs => $6)
+                WHERE NOT EXISTS (SELECT 1 FROM taken)
+                ON CONFLICT (queue, key) DO NOTHING
+                RETURNING key
             )
-            VALUES ($1, $2, $3, $4, $5, now() + make_interval(secs => $6))
-            ON CONFLICT (queue, key) DO UPDATE
-            SET job_id = EXCLUDED.job_id,
-                lease_token = EXCLUDED.lease_token,
-                worker_id = EXCLUDED.worker_id,
-                acquired_at = now(),
-                leased_until = EXCLUDED.leased_until,
-                -- Taking over an expired slot takes over its ownership.
-                role_name = current_user
-            WHERE concurrency_slots.leased_until <= now()
-            RETURNING key
+            SELECT key FROM taken
+            UNION ALL
+            SELECT key FROM inserted
         """
 
         self.lease_jobs = f"""
@@ -1110,6 +1136,10 @@ class _Statements:
         """
 
         self.get_job = f"SELECT {returning} FROM {jobs} WHERE id = $1"
+        self.get_lease = (
+            f"SELECT {returning} FROM {jobs} "
+            "WHERE id = $1 AND lease_token = $2 AND state = 'leased'"
+        )
 
         self.list_jobs = f"""
             SELECT {job_cols}
