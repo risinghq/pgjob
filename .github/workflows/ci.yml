@@ -12,8 +12,8 @@ concurrency:
 
 # Keep in step with mise.toml.
 env:
-  UV_VERSION: "0.11.29"
-  PYTHON_VERSION: "3.14.6"
+  UV_VERSION: "0.13.13"
+  PYTHON_VERSION: "3.15.2"
 
 permissions: {}
 
@@ -48,7 +48,7 @@ jobs:
       fail-fast: false
       matrix:
         # The requires-python floor, and the version mise.toml pins for development.
-        python-version: ["3.13", "3.14.6"]
+        python-version: ["3.13", "3.14", "3.15.2"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -89,7 +89,7 @@ jobs:
     services:
       postgres:
         # Same major version as postgres in mise.toml.
-        image: postgres:18
+        image: postgres:19
         env:
           POSTGRES_USER: pgjob
           POSTGRES_PASSWORD: pgjob
