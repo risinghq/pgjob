@@ -26,6 +26,13 @@ test-integration = "bash scripts/integration.sh"
 
 test-pipeline = "bash scripts/integration.sh tests/integration/test_master_pipeline.py"
 
+doctor = [
+  "uv run python --version",
+  "uv --version",
+  "uv run ruff --version",
+  "uv run mypy --version",
+]
+
 [tasks.build]
 description = "Build the sdist and wheel and check the wheel installs on its own"
 run = [
@@ -41,13 +48,6 @@ run = "bash scripts/verify-release.sh"
 [tasks.check]
 description = "Run every gate that needs no PostgreSQL"
 depends = ["lint", "test", "build"]
-
-doctor = [
-  "uv run python --version",
-  "uv --version",
-  "uv run ruff --version",
-  "uv run mypy --version",
-]
 
 [tasks."db:start"]
 description = "Start this worktree's PostgreSQL cluster and print its URL"
