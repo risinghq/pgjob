@@ -17,6 +17,7 @@ from typing import Any, Final
 
 import asyncpg
 
+from rqueue.connection import Connection
 from rqueue.errors import (
     ConfigurationError,
     JobNotFound,
@@ -154,7 +155,7 @@ class Storage:
         self._sql = _Statements(schema)
 
     async def insert_job(
-        self, connection: asyncpg.Connection, spec: JobInsert
+        self, connection: Connection, spec: JobInsert
     ) -> tuple[Job, bool]:
         """Insert one job; return it and whether this call created it.
 
@@ -182,7 +183,7 @@ class Storage:
 
     async def claim(
         self,
-        connection: asyncpg.Connection,
+        connection: Connection,
         *,
         queue: str,
         worker_id: str,
@@ -288,7 +289,7 @@ class Storage:
 
     async def heartbeat(
         self,
-        connection: asyncpg.Connection,
+        connection: Connection,
         *,
         job_id: uuid.UUID,
         lease_token: uuid.UUID,
@@ -313,7 +314,7 @@ class Storage:
 
     async def complete(
         self,
-        connection: asyncpg.Connection,
+        connection: Connection,
         *,
         job_id: uuid.UUID,
         lease_token: uuid.UUID,
@@ -328,7 +329,7 @@ class Storage:
 
     async def fail_terminal(
         self,
-        connection: asyncpg.Connection,
+        connection: Connection,
         *,
         job_id: uuid.UUID,
         lease_token: uuid.UUID,
@@ -347,7 +348,7 @@ class Storage:
 
     async def cancel_leased(
         self,
-        connection: asyncpg.Connection,
+        connection: Connection,
         *,
         job_id: uuid.UUID,
         lease_token: uuid.UUID,
@@ -365,7 +366,7 @@ class Storage:
 
     async def reschedule(
         self,
-        connection: asyncpg.Connection,
+        connection: Connection,
         *,
         job_id: uuid.UUID,
         lease_token: uuid.UUID,
@@ -387,7 +388,7 @@ class Storage:
 
     async def _finalize(
         self,
-        connection: asyncpg.Connection,
+        connection: Connection,
         statement: str,
         *,
         job_id: uuid.UUID,
@@ -426,7 +427,7 @@ class Storage:
 
     async def recover_expired_leases(
         self,
-        connection: asyncpg.Connection,
+        connection: Connection,
         *,
         queue: str,
         limit: int = 100,
@@ -442,7 +443,7 @@ class Storage:
 
     async def get_lease(
         self,
-        connection: asyncpg.Connection,
+        connection: Connection,
         *,
         job_id: uuid.UUID,
         lease_token: uuid.UUID,
@@ -459,15 +460,13 @@ class Storage:
             leased_until=row["leased_until"],
         )
 
-    async def get_job(
-        self, connection: asyncpg.Connection, job_id: uuid.UUID
-    ) -> Job | None:
+    async def get_job(self, connection: Connection, job_id: uuid.UUID) -> Job | None:
         row = await connection.fetchrow(self._sql.get_job, job_id)
         return Job.from_row(row) if row is not None else None
 
     async def list_jobs(
         self,
-        connection: asyncpg.Connection,
+        connection: Connection,
         *,
         queue: str | None = None,
         states: Sequence[JobState | str] | None = None,
@@ -482,12 +481,12 @@ class Storage:
         return [Job.from_row(row) for row in rows]
 
     async def attempts(
-        self, connection: asyncpg.Connection, job_id: uuid.UUID
+        self, connection: Connection, job_id: uuid.UUID
     ) -> list[Attempt]:
         rows = await connection.fetch(self._sql.list_attempts, job_id)
         return [Attempt.from_row(row) for row in rows]
 
-    async def stats(self, connection: asyncpg.Connection, *, queue: str) -> QueueStats:
+    async def stats(self, connection: Connection, *, queue: str) -> QueueStats:
         row = await connection.fetchrow(self._sql.stats, queue)
         assert row is not None  # noqa: S101 - aggregate query always returns a row
         return QueueStats(
@@ -503,12 +502,12 @@ class Storage:
         )
 
     async def distinct_pending_tasks(
-        self, connection: asyncpg.Connection, *, queue: str
+        self, connection: Connection, *, queue: str
     ) -> list[str]:
         rows = await connection.fetch(self._sql.distinct_active_tasks, queue)
         return [row["task"] for row in rows]
 
-    async def cancel(self, connection: asyncpg.Connection, job_id: uuid.UUID) -> Job:
+    async def cancel(self, connection: Connection, job_id: uuid.UUID) -> Job:
         """Cancel a job.
 
         A pending job is cancelled outright. A leased job only gets
@@ -523,7 +522,7 @@ class Storage:
 
     async def retry_terminal(
         self,
-        connection: asyncpg.Connection,
+        connection: Connection,
         job_id: uuid.UUID,
         *,
         scheduled_at: datetime | None = None,
@@ -545,7 +544,7 @@ class Storage:
 
     async def purge(
         self,
-        connection: asyncpg.Connection,
+        connection: Connection,
         *,
         queue: str,
         older_than: datetime,
@@ -595,7 +594,7 @@ class Storage:
 
     async def _purge_horizon(
         self,
-        connection: asyncpg.Connection,
+        connection: Connection,
         *,
         states: list[str],
         older_than: datetime,
@@ -615,7 +614,7 @@ class Storage:
 
     async def _purge_one(
         self,
-        connection: asyncpg.Connection,
+        connection: Connection,
         *,
         queue: str,
         older_than: datetime,
@@ -638,7 +637,7 @@ class Storage:
 
     async def upsert_schedule(
         self,
-        connection: asyncpg.Connection,
+        connection: Connection,
         *,
         name: str,
         queue: str,
@@ -668,22 +667,22 @@ class Storage:
         return Schedule.from_row(row)
 
     async def list_schedules(
-        self, connection: asyncpg.Connection, *, enabled_only: bool = True
+        self, connection: Connection, *, enabled_only: bool = True
     ) -> list[Schedule]:
         rows = await connection.fetch(self._sql.list_schedules, enabled_only)
         return [Schedule.from_row(row) for row in rows]
 
-    async def get_schedule(self, connection: asyncpg.Connection, name: str) -> Schedule:
+    async def get_schedule(self, connection: Connection, name: str) -> Schedule:
         row = await connection.fetchrow(self._sql.get_schedule, name)
         if row is None:
             raise ScheduleNotFound(f"no schedule named {name!r}")
         return Schedule.from_row(row)
 
-    async def delete_schedule(self, connection: asyncpg.Connection, name: str) -> bool:
+    async def delete_schedule(self, connection: Connection, name: str) -> bool:
         return bool(await connection.fetchval(self._sql.delete_schedule, name))
 
     async def last_occurrence(
-        self, connection: asyncpg.Connection, schedule_id: uuid.UUID
+        self, connection: Connection, schedule_id: uuid.UUID
     ) -> datetime | None:
         value: datetime | None = await connection.fetchval(
             self._sql.last_occurrence, schedule_id
@@ -692,7 +691,7 @@ class Storage:
 
     async def fire_occurrence(
         self,
-        connection: asyncpg.Connection,
+        connection: Connection,
         *,
         schedule_id: uuid.UUID,
         occurrence_at: datetime,
@@ -722,7 +721,7 @@ class Storage:
             return None
 
     async def occurrence_count(
-        self, connection: asyncpg.Connection, schedule_id: uuid.UUID
+        self, connection: Connection, schedule_id: uuid.UUID
     ) -> int:
         return int(
             await connection.fetchval(self._sql.occurrence_count, schedule_id) or 0
@@ -730,7 +729,7 @@ class Storage:
 
     async def record_runtime_heartbeat(
         self,
-        connection: asyncpg.Connection,
+        connection: Connection,
         *,
         kind: str,
         instance: str,
@@ -744,7 +743,7 @@ class Storage:
 
     async def clear_runtime_heartbeats(
         self,
-        connection: asyncpg.Connection,
+        connection: Connection,
         *,
         kind: str,
         instance: str,
@@ -758,7 +757,7 @@ class Storage:
 
     async def stale_heartbeat_queues(
         self,
-        connection: asyncpg.Connection,
+        connection: Connection,
         *,
         kind: str,
         instance: str,
@@ -776,7 +775,7 @@ class Storage:
 
     async def live_instances(
         self,
-        connection: asyncpg.Connection,
+        connection: Connection,
         *,
         kind: str,
         since: datetime,
@@ -785,9 +784,7 @@ class Storage:
         rows = await connection.fetch(self._sql.live_instances, kind, since, queue)
         return [row["instance"] for row in rows]
 
-    async def pause_queue(
-        self, connection: asyncpg.Connection, *, queue: str
-    ) -> QueuePause:
+    async def pause_queue(self, connection: Connection, *, queue: str) -> QueuePause:
         """Pause ``queue``, or every queue when given the ``'*'`` wildcard.
 
         Idempotent: a second pause leaves the first one's timestamp alone.
@@ -796,9 +793,7 @@ class Storage:
         assert row is not None  # noqa: S101 - the upsert always returns its row
         return QueuePause.from_row(row)
 
-    async def resume_queue(
-        self, connection: asyncpg.Connection, *, queue: str
-    ) -> list[str]:
+    async def resume_queue(self, connection: Connection, *, queue: str) -> list[str]:
         """Resume ``queue``, or every paused queue for ``'*'``.
 
         Returns the queues that were actually paused before this call, so a
@@ -807,13 +802,11 @@ class Storage:
         rows = await connection.fetch(self._sql.resume_queue, queue)
         return [row["queue"] for row in rows]
 
-    async def paused_queues(self, connection: asyncpg.Connection) -> list[QueuePause]:
+    async def paused_queues(self, connection: Connection) -> list[QueuePause]:
         rows = await connection.fetch(self._sql.queue_pauses)
         return [QueuePause.from_row(row) for row in rows]
 
-    async def is_queue_paused(
-        self, connection: asyncpg.Connection, *, queue: str
-    ) -> bool:
+    async def is_queue_paused(self, connection: Connection, *, queue: str) -> bool:
         """Whether ``queue`` is paused, by its own row or by the wildcard."""
         return bool(await connection.fetchval(self._sql.is_queue_paused, queue))
 
@@ -838,7 +831,7 @@ def _validate_purge_states(states: Sequence[str]) -> list[str]:
 
 
 async def _validate_purge_cutoff(
-    connection: asyncpg.Connection, older_than: datetime
+    connection: Connection, older_than: datetime
 ) -> datetime:
     """Reject a cutoff the routine would reject, using the database clock.
 

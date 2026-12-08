@@ -15,7 +15,7 @@ from rqueue.models import Attempt, Job, JobState, QueuePause, QueueStats, Schedu
 from rqueue.storage import Storage
 
 if TYPE_CHECKING:
-    import asyncpg
+    from rqueue.connection import ConnectionSource
 
 __all__ = ["Admin"]
 
@@ -23,7 +23,7 @@ __all__ = ["Admin"]
 class Admin:
     """Administration operations against one schema, over a pool."""
 
-    def __init__(self, pool: asyncpg.Pool, *, schema: str = "task_queue") -> None:
+    def __init__(self, pool: ConnectionSource, *, schema: str = "task_queue") -> None:
         self.pool = pool
         self.storage = Storage(schema)
 

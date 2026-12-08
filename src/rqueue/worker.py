@@ -12,7 +12,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
-import asyncpg
+from asyncpg.pool import PoolConnectionProxy
 
 from rqueue.context import TaskContext
 from rqueue.database_errors import DATABASE_ERRORS, raise_if_permanent
@@ -199,7 +199,7 @@ class Worker:
         latency and nothing else, so it is logged and skipped.
         """
         channel = self._storage.notify_channel
-        connection: asyncpg.Connection | None = None
+        connection: PoolConnectionProxy | None = None
         try:
             connection = await self.queue.pool.acquire()
             await connection.add_listener(channel, self._on_notify)
@@ -223,7 +223,7 @@ class Worker:
                 await self.queue.pool.release(connection)
 
     def _on_notify(
-        self, connection: object, pid: int, channel: str, payload: str
+        self, connection: object, pid: int, channel: str, payload: object
     ) -> None:
         # A wake-up carries its queue, or '*' for a wildcard resume.
         if payload not in (self.queue.name, QUEUE_WILDCARD):

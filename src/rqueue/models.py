@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from rqueue.connection import Row
 from rqueue.errors import ConfigurationError
 from rqueue.retry import RetryPolicyData
 
@@ -90,7 +91,7 @@ class Job:
     retry_policy: RetryPolicyData | None = None
 
     @classmethod
-    def from_row(cls, row: Mapping[str, Any]) -> Job:
+    def from_row(cls, row: Row) -> Job:
         retry_policy = None
         if row.get("retry_policy") is not None:
             with suppress(ConfigurationError):
@@ -154,7 +155,7 @@ class Attempt:
     error_message: str | None
 
     @classmethod
-    def from_row(cls, row: Mapping[str, Any]) -> Attempt:
+    def from_row(cls, row: Row) -> Attempt:
         outcome = row["outcome"]
         return cls(
             id=row["id"],
@@ -189,7 +190,7 @@ class Schedule:
     updated_at: datetime
 
     @classmethod
-    def from_row(cls, row: Mapping[str, Any]) -> Schedule:
+    def from_row(cls, row: Row) -> Schedule:
         return cls(
             id=row["id"],
             name=row["name"],
@@ -246,7 +247,7 @@ class QueuePause:
         return self.paused_at is not None
 
     @classmethod
-    def from_row(cls, row: Mapping[str, Any]) -> QueuePause:
+    def from_row(cls, row: Row) -> QueuePause:
         return cls(
             queue=row["queue"],
             paused_at=row["paused_at"],

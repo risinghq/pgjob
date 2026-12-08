@@ -11,7 +11,7 @@ from typing import Any
 
 import asyncpg
 
-from rqueue import Admin, Queue
+from rqueue import Admin, Connection, Queue
 from rqueue.models import TERMINAL_STATES
 from rqueue.storage import Storage
 
@@ -32,7 +32,7 @@ def _flatten(plan: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 async def _analyze_claim_plan(
-    connection: asyncpg.Connection, queue: Queue, queue_name: str
+    connection: Connection, queue: Queue, queue_name: str
 ) -> list[dict[str, Any]]:
     """Analyze claiming in a transaction that is rolled back afterwards."""
     sql = queue.storage._sql.claim_candidates
@@ -53,7 +53,7 @@ async def _analyze_claim_plan(
 
 
 async def _seed(
-    connection: asyncpg.Connection, queue_name: str, *, terminal: int, pending: int
+    connection: Connection, queue_name: str, *, terminal: int, pending: int
 ) -> None:
     if terminal:
         await connection.execute(
@@ -162,7 +162,7 @@ INDEX_SCANS = {"Index Scan", "Index Only Scan", "Bitmap Index Scan"}
 
 
 async def _analyze(
-    connection: asyncpg.Connection, sql: str, *args: Any
+    connection: Connection, sql: str, *args: Any
 ) -> list[dict[str, Any]]:
     rows = await connection.fetch("EXPLAIN (ANALYZE, FORMAT JSON) " + sql, *args)
     raw = rows[0]["QUERY PLAN"]

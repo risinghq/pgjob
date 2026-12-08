@@ -17,6 +17,7 @@ import pytest
 
 from rqueue import (
     Admin,
+    Connection,
     MigrationError,
     Queue,
     Retry,
@@ -1994,6 +1995,12 @@ async def test_provisioning_strips_sequence_privileges_too(admin_dsn: str) -> No
             await connection.close()
 
 
+async def _role_flags(connection: Connection, sql: str, role: str) -> list[bool]:
+    row = await connection.fetchrow(sql, role)
+    assert row is not None, f"role {role} does not exist"
+    return list(row.values())
+
+
 async def test_provisioning_strips_a_role_back_down(admin_dsn: str) -> None:
     """Repair covers what lives outside the schema's grant tables.
 
@@ -2015,7 +2022,7 @@ async def test_provisioning_strips_a_role_back_down(admin_dsn: str) -> None:
             "BYPASSRLS REPLICATION INHERIT"
         )
         await admin_connection.execute(f"GRANT {parent} TO {role}")
-        assert all(dict(await admin_connection.fetchrow(attributes, role)).values())
+        assert all(await _role_flags(admin_connection, attributes, role))
 
         await provision_role(
             admin_connection,
@@ -2025,7 +2032,7 @@ async def test_provisioning_strips_a_role_back_down(admin_dsn: str) -> None:
             password="scoped-role-test-password",
         )
 
-        assert not any(dict(await admin_connection.fetchrow(attributes, role)).values())
+        assert not any(await _role_flags(admin_connection, attributes, role))
         memberships = await admin_connection.fetch(
             """
             SELECT granted.rolname FROM pg_auth_members AS m
@@ -2069,13 +2076,12 @@ async def test_repair_narrows_a_role_that_was_widened_again(admin_dsn: str) -> N
             queues=["alpha"],
         )
         assert not any(
-            dict(
-                await admin_connection.fetchrow(
-                    "SELECT rolbypassrls, rolcreaterole, rolinherit "
-                    "FROM pg_roles WHERE rolname = $1",
-                    role,
-                )
-            ).values()
+            await _role_flags(
+                admin_connection,
+                "SELECT rolbypassrls, rolcreaterole, rolinherit "
+                "FROM pg_roles WHERE rolname = $1",
+                role,
+            )
         )
     finally:
         try:
@@ -2929,7 +2935,7 @@ async def test_a_scheduler_without_delete_ticks_instead_of_looping(
         attempts: list[list[str]] = []
         real_clear = scheduler._storage.clear_runtime_heartbeats
 
-        async def counting_clear(connection: asyncpg.Connection, **kwargs: Any) -> int:
+        async def counting_clear(connection: Connection, **kwargs: Any) -> int:
             attempts.append(sorted(kwargs["keep"]))
             return await real_clear(connection, **kwargs)
 

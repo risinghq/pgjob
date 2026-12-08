@@ -11,6 +11,7 @@ from typing import Any, Literal
 
 import asyncpg
 
+from rqueue.connection import Connection
 from rqueue.errors import (
     AlreadyEnqueued,
     ConfigurationError,
@@ -340,7 +341,7 @@ class Queue:
 
     async def enqueue(
         self,
-        connection: asyncpg.Connection,
+        connection: Connection,
         *,
         task: str,
         payload: Any = None,
@@ -384,7 +385,7 @@ class Queue:
 
     async def enqueue_many(
         self,
-        connection: asyncpg.Connection,
+        connection: Connection,
         jobs: Sequence[JobRequest],
         /,
     ) -> list[Job]:
@@ -503,7 +504,7 @@ class Queue:
 
     async def claim(
         self,
-        connection: asyncpg.Connection,
+        connection: Connection,
         *,
         worker_id: str,
         tasks: Sequence[str],
@@ -536,7 +537,7 @@ class Queue:
 
     async def lease(
         self,
-        connection: asyncpg.Connection,
+        connection: Connection,
         *,
         job_id: uuid.UUID,
         token: uuid.UUID,
@@ -553,7 +554,7 @@ class Queue:
 
     async def heartbeat(
         self,
-        connection: asyncpg.Connection,
+        connection: Connection,
         lease: Lease,
         *,
         lease_seconds: float = 30.0,
@@ -570,7 +571,7 @@ class Queue:
             lease_seconds=validate_lease_seconds(lease_seconds),
         )
 
-    async def complete(self, connection: asyncpg.Connection, lease: Lease) -> Job:
+    async def complete(self, connection: Connection, lease: Lease) -> Job:
         """Mark the leased job succeeded."""
         return await self.storage.complete(
             connection, job_id=lease.job.id, lease_token=lease.token
@@ -578,7 +579,7 @@ class Queue:
 
     async def fail(
         self,
-        connection: asyncpg.Connection,
+        connection: Connection,
         lease: Lease,
         *,
         error_type: str,
@@ -617,9 +618,7 @@ class Queue:
             error_message=message,
         )
 
-    async def cancel(
-        self, connection: asyncpg.Connection, lease: Lease, *, reason: str
-    ) -> Job:
+    async def cancel(self, connection: Connection, lease: Lease, *, reason: str) -> Job:
         """Mark the leased job cancelled."""
         return await self.storage.cancel_leased(
             connection,
@@ -629,7 +628,7 @@ class Queue:
         )
 
     async def recover_expired_leases(
-        self, connection: asyncpg.Connection, *, limit: int = 100
+        self, connection: Connection, *, limit: int = 100
     ) -> list[uuid.UUID]:
         """Return jobs whose lease lapsed to ``pending``, or end them.
 
@@ -655,7 +654,7 @@ class Queue:
         return self.default_retry
 
     @asynccontextmanager
-    async def connection(self) -> AsyncIterator[asyncpg.Connection]:
+    async def connection(self) -> AsyncIterator[Connection]:
         """Borrow a pooled connection for an inspection or admin call."""
         async with self.pool.acquire() as connection:
             yield connection
