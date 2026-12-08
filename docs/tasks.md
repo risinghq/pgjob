@@ -9,7 +9,7 @@ are JSON. You choose the decoder: a plain function, a Pydantic
 ```python
 import asyncpg
 from pydantic import BaseModel, TypeAdapter
-from rqueue import Queue, RetryPolicy, TaskContext
+from pgjob import Queue, RetryPolicy, TaskContext
 
 
 class PreparePayload(BaseModel):
@@ -38,7 +38,7 @@ async def build_queue(database_url: str) -> Queue:
 A payload that fails to decode becomes a `failed` job. It does not use up the
 retry budget, because the same payload fails to decode on every attempt.
 
-`rqueue` does not depend on Pydantic. A decoder is any callable.
+`pgjob` does not depend on Pydantic. A decoder is any callable.
 
 ## What a handler receives
 
@@ -56,7 +56,7 @@ retry budget, because the same payload fails to decode on every attempt.
 | `wait_for_cancel(timeout)` | waits for a cancellation request. Returns `True` if one arrived, `False` on timeout                                                   |
 | `will_retry(exc)`          | whether the worker will retry after `exc`                                                                                             |
 
-A handler has no database connection from rqueue.
+A handler has no database connection from pgjob.
 
 ## Record state before a retry
 
@@ -94,7 +94,7 @@ metadata instead:
 
 ```python
 import asyncpg
-from rqueue import Queue, RetryPolicy
+from pgjob import Queue, RetryPolicy
 
 
 async def build_producer_queue(database_url: str) -> Queue:
@@ -108,7 +108,7 @@ async def build_producer_queue(database_url: str) -> Queue:
     return queue
 ```
 
-The declaration sets the numeric retry and timeout defaults. rqueue stores them
+The declaration sets the numeric retry and timeout defaults. pgjob stores them
 on each job row, so a worker in another process uses them too.
 
 `retry_on` and `retry_if` are chosen by the worker's registration and are never

@@ -14,7 +14,7 @@ from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
-from rqueue.errors import ValidationError
+from pgjob.errors import ValidationError
 
 __all__ = [
     "MAX_ATTEMPTS_LIMIT",

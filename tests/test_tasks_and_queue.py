@@ -6,10 +6,10 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from rqueue import Queue, TaskContext
-from rqueue.errors import ConfigurationError, UnknownTask, ValidationError
-from rqueue.models import JobRequest
-from rqueue.retry import RetryPolicy
+from pgjob import Queue, TaskContext
+from pgjob.errors import ConfigurationError, UnknownTask, ValidationError
+from pgjob.models import JobRequest
+from pgjob.retry import RetryPolicy
 
 
 async def handler(payload: object, context: TaskContext) -> None:

@@ -1,25 +1,23 @@
-# rqueue
+# pgjob
 
 A durable task queue for Python applications that use
 [asyncpg](https://github.com/MagicStack/asyncpg). Jobs live in PostgreSQL, so
 you enqueue one in the same transaction as your own writes. If the transaction
 rolls back, the job rolls back with it.
 
-rqueue needs Python 3.13+ and PostgreSQL 14+. `asyncpg` is its only runtime
+pgjob needs Python 3.13+ and PostgreSQL 14+. `asyncpg` is its only runtime
 dependency. Handlers are `async def`, payloads are JSON, and delivery is at
 least once.
 
 ## Get started
 
-From a checkout of this repository:
-
 ```console
-$ pip install .
-$ rqueue --database-url "$DATABASE_URL" migrate
+$ pip install pgjob
+$ pgjob --database-url "$DATABASE_URL" migrate
 ```
 
 `migrate` creates the `task_queue` schema. It is the only thing that changes the
-schema. Importing rqueue or starting a worker never does.
+schema. Importing pgjob or starting a worker never does.
 
 Register a task, enqueue a job inside a transaction, and run a worker:
 
@@ -28,7 +26,7 @@ import asyncio
 import os
 
 import asyncpg
-from rqueue import Queue, Worker
+from pgjob import Queue, Worker
 
 
 async def main():
@@ -76,4 +74,8 @@ asyncio.run(main())
 
 The [manual](docs/readme.md) covers each feature.
 [docs/architecture.md](docs/architecture.md) is the map of the code. To change
-rqueue, read [.github/contributing.md](.github/contributing.md).
+pgjob, read [.github/contributing.md](.github/contributing.md).
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).

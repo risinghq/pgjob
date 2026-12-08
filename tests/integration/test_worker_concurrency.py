@@ -8,7 +8,7 @@ import time
 
 import asyncpg
 
-from rqueue import Queue, TaskContext, Worker
+from pgjob import Queue, TaskContext, Worker
 
 from .support import running
 

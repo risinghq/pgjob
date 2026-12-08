@@ -7,9 +7,9 @@ import uuid
 import asyncpg
 import pytest
 
-from rqueue import AlreadyEnqueued, Queue
-from rqueue.models import JobRequest
-from rqueue.retry import RetryPolicy
+from pgjob import AlreadyEnqueued, Queue
+from pgjob.models import JobRequest
+from pgjob.retry import RetryPolicy
 
 
 async def test_declared_defaults_are_persisted_without_a_handler(
@@ -123,7 +123,7 @@ async def test_enqueue_many_is_atomic(queue: Queue, pool: asyncpg.Pool) -> None:
 async def test_enqueue_many_validates_the_whole_batch_before_writing(
     queue: Queue, pool: asyncpg.Pool
 ) -> None:
-    from rqueue.errors import ValidationError
+    from pgjob.errors import ValidationError
 
     async with pool.acquire() as connection:
         with pytest.raises(ValidationError):

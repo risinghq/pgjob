@@ -52,11 +52,11 @@ An argument outside its bound raises `ValidationError`.
 
 ## Keep business code free of the queue import
 
-Repository code does not need to import rqueue. Pass it a `defer` callback and
+Repository code does not need to import pgjob. Pass it a `defer` callback and
 let the composition layer supply the wrapper:
 
 ```python
-# app/queueing.py, the only module that imports rqueue
+# app/queueing.py, the only module that imports pgjob
 def make_enqueue_simulation(queue):
     async def enqueue_simulation(connection, compute_job_id):
         return await queue.enqueue(

@@ -14,9 +14,9 @@ from typing import Any, Final
 
 from asyncpg.pool import PoolConnectionProxy
 
-from rqueue.context import TaskContext
-from rqueue.database_errors import DATABASE_ERRORS, raise_if_permanent
-from rqueue.errors import (
+from pgjob.context import TaskContext
+from pgjob.database_errors import DATABASE_ERRORS, raise_if_permanent
+from pgjob.errors import (
     CancelJob,
     ConfigurationError,
     LeaseLost,
@@ -24,8 +24,8 @@ from rqueue.errors import (
     UnknownTask,
     ValidationError,
 )
-from rqueue.executor import bounded_default_executor
-from rqueue.limits import (
+from pgjob.executor import bounded_default_executor
+from pgjob.limits import (
     MAX_WORKER_ID_LENGTH,
     QUEUE_WILDCARD,
     validate_batch_size,
@@ -33,14 +33,14 @@ from rqueue.limits import (
     validate_lease_seconds,
     validate_name,
 )
-from rqueue.metrics import MetricsSink, NullMetricsSink
-from rqueue.models import Job, JobState, Lease
-from rqueue.queue import Queue
-from rqueue.tasks import TaskRegistration
+from pgjob.metrics import MetricsSink, NullMetricsSink
+from pgjob.models import Job, JobState, Lease
+from pgjob.queue import Queue
+from pgjob.tasks import TaskRegistration
 
 __all__ = ["Worker"]
 
-_LOGGER: Final = logging.getLogger("rqueue.worker")
+_LOGGER: Final = logging.getLogger("pgjob.worker")
 
 #: How long the loop waits after a database error before trying again.
 _ERROR_BACKOFF_SECONDS: Final = 1.0
@@ -184,7 +184,7 @@ class Worker:
                 stack.enter_context(
                     bounded_default_executor(
                         self.executor_max_workers,
-                        thread_name_prefix=f"rqueue-{self.worker_id}",
+                        thread_name_prefix=f"pgjob-{self.worker_id}",
                     )
                 )
             async with self._listener():
@@ -205,7 +205,7 @@ class Worker:
             await connection.add_listener(channel, self._on_notify)
         except Exception:
             self.logger.warning(
-                "rqueue: could not LISTEN on %s; falling back to polling only",
+                "pgjob: could not LISTEN on %s; falling back to polling only",
                 channel,
                 exc_info=True,
             )
@@ -228,7 +228,7 @@ class Worker:
         # A wake-up carries its queue, or '*' for a wildcard resume.
         if payload not in (self.queue.name, QUEUE_WILDCARD):
             return
-        self.metrics.counter("rqueue.wakeup", source="notify", queue=self.queue.name)
+        self.metrics.counter("pgjob.wakeup", source="notify", queue=self.queue.name)
         self._wake.set()
 
     async def _check_registry(self) -> None:
@@ -256,7 +256,7 @@ class Worker:
         )
         if self.strict_tasks:
             raise UnknownTask(message)
-        self.logger.warning("rqueue: %s (leaving them pending)", message)
+        self.logger.warning("pgjob: %s (leaving them pending)", message)
 
     async def _loop(self, *, until_idle: bool) -> None:
         while not self._stop.is_set():
@@ -265,7 +265,7 @@ class Worker:
             except DATABASE_ERRORS as exc:
                 raise_if_permanent(exc)
                 self.logger.warning(
-                    "rqueue: worker %s could not reach PostgreSQL; retrying",
+                    "pgjob: worker %s could not reach PostgreSQL; retrying",
                     self.worker_id,
                     exc_info=True,
                 )
@@ -288,23 +288,23 @@ class Worker:
             )
             if recovered:
                 self.metrics.counter(
-                    "rqueue.lease.expired",
+                    "pgjob.lease.expired",
                     len(recovered),
                     queue=self.queue.name,
                     worker_id=self.worker_id,
                 )
                 self.logger.info(
-                    "rqueue: recovered %d expired lease(s) on queue %s",
+                    "pgjob: recovered %d expired lease(s) on queue %s",
                     len(recovered),
                     self.queue.name,
                 )
 
             stats = await self._storage.stats(connection, queue=self.queue.name)
-            self.metrics.gauge("rqueue.queue.depth", stats.depth, queue=self.queue.name)
-            self.metrics.gauge("rqueue.queue.ready", stats.ready, queue=self.queue.name)
+            self.metrics.gauge("pgjob.queue.depth", stats.depth, queue=self.queue.name)
+            self.metrics.gauge("pgjob.queue.ready", stats.ready, queue=self.queue.name)
             if stats.oldest_ready_age_seconds is not None:
                 self.metrics.gauge(
-                    "rqueue.queue.oldest_ready_age",
+                    "pgjob.queue.oldest_ready_age",
                     stats.oldest_ready_age_seconds,
                     queue=self.queue.name,
                 )
@@ -324,7 +324,7 @@ class Worker:
                 )
             finally:
                 self.metrics.timing(
-                    "rqueue.claim.latency",
+                    "pgjob.claim.latency",
                     time.monotonic() - started,
                     queue=self.queue.name,
                     worker_id=self.worker_id,
@@ -332,7 +332,7 @@ class Worker:
 
         if claimed:
             self.metrics.counter(
-                "rqueue.claim.jobs",
+                "pgjob.claim.jobs",
                 len(claimed),
                 queue=self.queue.name,
                 worker_id=self.worker_id,
@@ -341,7 +341,7 @@ class Worker:
             job_id = entry.job.id
             self._leases[job_id] = entry
             task = asyncio.create_task(
-                self._execute(entry), name=f"rqueue-job-{job_id}"
+                self._execute(entry), name=f"pgjob-job-{job_id}"
             )
             self._running[job_id] = task
             task.add_done_callback(
@@ -372,7 +372,7 @@ class Worker:
                 with contextlib.suppress(asyncio.CancelledError):
                     await waiter
         if not self._wake.is_set():
-            self.metrics.counter("rqueue.wakeup", source="poll", queue=self.queue.name)
+            self.metrics.counter("pgjob.wakeup", source="poll", queue=self.queue.name)
         self._wake.clear()
 
     async def _sleep(self, seconds: float) -> None:
@@ -442,7 +442,7 @@ class Worker:
         except Exception as exc:
             # A decode failure is not retryable: the payload does not change.
             self.logger.warning(
-                "rqueue: payload for job %s failed to decode", job.id, exc_info=True
+                "pgjob: payload for job %s failed to decode", job.id, exc_info=True
             )
             await self._safe_finalize(
                 self._fail(lease, "PayloadDecodeError", _describe(exc), retry=False)
@@ -465,11 +465,11 @@ class Worker:
 
         handler_task = asyncio.create_task(
             self._invoke(registration, payload, context, job),
-            name=f"rqueue-handler-{job.id}",
+            name=f"pgjob-handler-{job.id}",
         )
         beat_task = asyncio.create_task(
             self._heartbeat_loop(lease, cancel_event, lease_lost, handler_task),
-            name=f"rqueue-heartbeat-{job.id}",
+            name=f"pgjob-heartbeat-{job.id}",
         )
 
         started = time.monotonic()
@@ -480,7 +480,7 @@ class Worker:
             except asyncio.CancelledError:
                 if lease_lost.is_set():
                     self.logger.warning(
-                        "rqueue: abandoning job %s; another attempt owns its lease",
+                        "pgjob: abandoning job %s; another attempt owns its lease",
                         job.id,
                     )
                 elif cancel_event.is_set():
@@ -501,7 +501,7 @@ class Worker:
             with contextlib.suppress(asyncio.CancelledError):
                 await beat_task
             self.metrics.timing(
-                "rqueue.handler.duration",
+                "pgjob.handler.duration",
                 time.monotonic() - started,
                 queue=self.queue.name,
                 task=job.task,
@@ -537,7 +537,7 @@ class Worker:
             return
         if not isinstance(exc, Retry):
             self.logger.warning(
-                "rqueue: job %s attempt %d raised %s",
+                "pgjob: job %s attempt %d raised %s",
                 job.id,
                 job.attempt,
                 type(exc).__name__,
@@ -581,7 +581,7 @@ class Worker:
             except DATABASE_ERRORS:
                 # An outage must not cancel a healthy handler.
                 self.logger.warning(
-                    "rqueue: heartbeat for job %s failed; will retry",
+                    "pgjob: heartbeat for job %s failed; will retry",
                     lease.job.id,
                     exc_info=True,
                 )
@@ -594,7 +594,7 @@ class Worker:
         async with self.queue.pool.acquire() as connection:
             await self.queue.complete(connection, lease)
         self.metrics.counter(
-            "rqueue.job.succeeded", queue=self.queue.name, task=lease.job.task
+            "pgjob.job.succeeded", queue=self.queue.name, task=lease.job.task
         )
 
     async def _fail(
@@ -617,14 +617,14 @@ class Worker:
             )
         outcome = "retried" if job.state is JobState.PENDING else "failed"
         self.metrics.counter(
-            f"rqueue.job.{outcome}", queue=self.queue.name, task=job.task
+            f"pgjob.job.{outcome}", queue=self.queue.name, task=job.task
         )
 
     async def _cancel(self, lease: Lease, reason: str) -> None:
         async with self.queue.pool.acquire() as connection:
             await self.queue.cancel(connection, lease, reason=reason)
         self.metrics.counter(
-            "rqueue.job.cancelled", queue=self.queue.name, task=lease.job.task
+            "pgjob.job.cancelled", queue=self.queue.name, task=lease.job.task
         )
 
     async def _safe_finalize(self, coro: Awaitable[None]) -> None:
@@ -637,7 +637,7 @@ class Worker:
             await coro
         except LeaseLost:
             self.logger.warning(
-                "rqueue: worker %s could not finalize a job it no longer leases",
+                "pgjob: worker %s could not finalize a job it no longer leases",
                 self.worker_id,
             )
 

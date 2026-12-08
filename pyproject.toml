@@ -1,24 +1,42 @@
 [project]
-name = "rqueue"
-version = "0.2.0"
-description = "A durable PostgreSQL task queue for asyncpg applications"
+name = "pgjob"
+version = "0.1.0"
+description = "A durable PostgreSQL job queue for asyncpg applications"
 requires-python = ">=3.13"
 readme = "readme.md"
-license = { text = "MIT" }
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 authors = [{ name = "David Duran", email = "dadch1404@gmail.com" }]
+keywords = ["asyncpg", "job-queue", "postgresql", "task-queue", "worker"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Framework :: AsyncIO",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Database",
+    "Topic :: System :: Distributed Computing",
+    "Typing :: Typed",
+]
 dependencies = [
     "asyncpg>=0.32.0",
 ]
 
+[project.urls]
+Repository = "https://github.com/risinghq/pgjob"
+Documentation = "https://github.com/risinghq/pgjob/tree/master/docs"
+Issues = "https://github.com/risinghq/pgjob/issues"
+
 [project.scripts]
-rqueue = "rqueue.cli:main"
+pgjob = "pgjob.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.11,<0.12"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
-module-name = "rqueue"
+module-name = "pgjob"
 module-root = "src"
 
 [dependency-groups]
@@ -49,18 +67,18 @@ extend-exclude = ["__pycache__", "dist", "build", ".data", "*.md"]
 select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["rqueue"]
+known-first-party = ["pgjob"]
 
 [tool.ruff.lint.per-file-ignores]
 # Asserts, dummy credentials, and f-string table names are fine in tests.
 "tests/**/*.py" = ["S101", "S105", "S106", "S311", "S608"]
 # S608 is suppressed in these modules only. PostgreSQL has no bind parameter
 # for an identifier, so the schema name is interpolated after
-# rqueue.limits.validate_identifier restricts it. Values are $n parameters, and
+# pgjob.limits.validate_identifier restricts it. Values are $n parameters, and
 # role and database identifiers go through format('%I'/'%L').
-"src/rqueue/storage.py" = ["S608"]
-"src/rqueue/migrations/__init__.py" = ["S608"]
-"src/rqueue/roles.py" = ["S608"]
+"src/pgjob/storage.py" = ["S608"]
+"src/pgjob/migrations/__init__.py" = ["S608"]
+"src/pgjob/roles.py" = ["S608"]
 "scripts/database.py" = ["S608"]
 
 [tool.ruff.format]

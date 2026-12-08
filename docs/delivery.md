@@ -2,7 +2,7 @@
 
 Delivery is at least once. A handler can run again after a worker crash, a lease
 expiry, or a network failure that hides whether an attempt finished. Make
-handlers and their external side effects idempotent. rqueue offers no
+handlers and their external side effects idempotent. pgjob offers no
 exactly-once execution.
 
 ## Job states
@@ -35,14 +35,14 @@ While a handler runs, the worker extends the lease. A heartbeat runs every
 Every write for an attempt names the job id, the `lease_token`, and the state
 `leased` in its `WHERE` clause. The writes are the heartbeat, success, failure,
 reschedule, and cancellation. These statements are in
-[`src/rqueue/storage.py`](../src/rqueue/storage.py). A worker that stalled past
+[`src/pgjob/storage.py`](../src/pgjob/storage.py). A worker that stalled past
 its lease holds a token that no longer matches, so its write changes no row and
 raises `LeaseLost`. It cannot overwrite the attempt that replaced it.
 
 ## When a worker dies
 
 Each worker tick recovers the expired leases on its queue. For every expired
-lease, in one statement, rqueue:
+lease, in one statement, pgjob:
 
 - closes the attempt record with the outcome `lease_expired`,
 - releases the job's concurrency slot, and

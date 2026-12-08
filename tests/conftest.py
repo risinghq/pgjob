@@ -7,7 +7,7 @@ from typing import cast
 import asyncpg
 import pytest
 
-from rqueue import Queue
+from pgjob import Queue
 
 
 @pytest.fixture

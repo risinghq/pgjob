@@ -7,8 +7,8 @@ import asyncio
 import asyncpg
 import pytest
 
-from rqueue import AlreadyEnqueued, Job, Queue
-from rqueue.models import JobState
+from pgjob import AlreadyEnqueued, Job, Queue
+from pgjob.models import JobState
 
 
 async def test_second_producer_waits_and_receives_the_existing_job(

@@ -1,6 +1,6 @@
 # Storage
 
-rqueue keeps all state in PostgreSQL, in one schema (`task_queue` by default).
+pgjob keeps all state in PostgreSQL, in one schema (`task_queue` by default).
 Migrations create it. See [Migrations](migrations.md).
 
 | Table                  | Holds                                                                  |
@@ -26,7 +26,7 @@ runtime SQL is static and takes its values as bind parameters.
 
 Several processes write these tables at once. This section lists the states of
 each table and which actor may change them. "Operator" means an `Admin` call or
-the `rqueue` command.
+the `pgjob` command.
 
 ### `concurrency_slots`
 

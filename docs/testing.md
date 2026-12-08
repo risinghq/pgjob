@@ -2,17 +2,17 @@
 
 ## Test enqueue calls without PostgreSQL
 
-`rqueue.testing.RecordingQueue` is a `Queue` that runs the real validation and
+`pgjob.testing.RecordingQueue` is a `Queue` that runs the real validation and
 records the result instead of writing it. Use it to test that your code enqueues
 the right job, with no database.
 
-`rqueue` does not export it. Import it by its full path, so test code is not
+`pgjob` does not export it. Import it by its full path, so test code is not
 mistaken for production wiring:
 
 ```python
 import uuid
 
-from rqueue.testing import RecordingQueue
+from pgjob.testing import RecordingQueue
 
 from app.queueing import make_enqueue_simulation
 from app.repository import create_or_get_job
@@ -39,7 +39,7 @@ async def test_creating_a_compute_job_enqueues_one(connection):
 [Enqueueing](enqueueing.md#keep-business-code-free-of-the-queue-import),
 unchanged. `connection` is whatever your repository code needs for its own
 tables, such as a fixture for your test database. The recording queue only
-replaces rqueue's tables.
+replaces pgjob's tables.
 
 Call sites are the same in tests and in production. `RecordingQueue` subclasses
 `Queue`. It accepts the connection argument, records it, and ignores it, so the

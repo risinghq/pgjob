@@ -9,11 +9,11 @@ from typing import Any
 
 import pytest
 
-from rqueue import TaskContext
-from rqueue.errors import ConfigurationError, UnknownTask, ValidationError
-from rqueue.models import Job, JobRequest, JobState
-from rqueue.retry import RetryPolicy
-from rqueue.testing import RecordedEnqueue, RecordingQueue
+from pgjob import TaskContext
+from pgjob.errors import ConfigurationError, UnknownTask, ValidationError
+from pgjob.models import Job, JobRequest, JobState
+from pgjob.retry import RetryPolicy
+from pgjob.testing import RecordedEnqueue, RecordingQueue
 
 
 async def prepare_simulation(payload: object, context: TaskContext) -> None:

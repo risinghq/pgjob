@@ -18,11 +18,11 @@ from typing import Any, Final
 
 import asyncpg
 
-from rqueue.connection import Connection
-from rqueue.cron import CronExpression, resolve_timezone
-from rqueue.database_errors import DATABASE_ERRORS, raise_if_permanent
-from rqueue.errors import ValidationError
-from rqueue.limits import (
+from pgjob.connection import Connection
+from pgjob.cron import CronExpression, resolve_timezone
+from pgjob.database_errors import DATABASE_ERRORS, raise_if_permanent
+from pgjob.errors import ValidationError
+from pgjob.limits import (
     MAX_CONCURRENCY_KEY_LENGTH,
     MAX_QUEUE_NAME_LENGTH,
     MAX_SCHEDULE_NAME_LENGTH,
@@ -34,13 +34,13 @@ from rqueue.limits import (
     validate_payload,
     validate_priority,
 )
-from rqueue.metrics import MetricsSink, NullMetricsSink
-from rqueue.models import Job, JobRequest, Schedule
-from rqueue.queue import Queue
+from pgjob.metrics import MetricsSink, NullMetricsSink
+from pgjob.models import Job, JobRequest, Schedule
+from pgjob.queue import Queue
 
 __all__ = ["ScheduleSpec", "Scheduler"]
 
-_LOGGER: Final = logging.getLogger("rqueue.scheduler")
+_LOGGER: Final = logging.getLogger("pgjob.scheduler")
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,7 +85,7 @@ class Scheduler:
     and exactly one wins each occurrence.
 
     A tick considers every enabled schedule in the schema, not only those
-    targeting this handle's queue. The :class:`~rqueue.Queue` supplies the pool,
+    targeting this handle's queue. The :class:`~pgjob.Queue` supplies the pool,
     the schema, and the default queue for schedules that name none.
     """
 
@@ -128,7 +128,7 @@ class Scheduler:
             except DATABASE_ERRORS as exc:
                 raise_if_permanent(exc)
                 self.logger.warning(
-                    "rqueue: scheduler %s could not reach PostgreSQL; retrying",
+                    "pgjob: scheduler %s could not reach PostgreSQL; retrying",
                     self.scheduler_id,
                     exc_info=True,
                 )
@@ -183,7 +183,7 @@ class Scheduler:
                     await self.fire_due(schedule, now=moment, connection=connection)
                 )
         if created:
-            self.metrics.counter("rqueue.schedule.fired", len(created))
+            self.metrics.counter("pgjob.schedule.fired", len(created))
         return created
 
     async def _reconcile_heartbeats(
@@ -232,7 +232,7 @@ class Scheduler:
             return
         self._unretractable = frozenset(stale)
         self.logger.warning(
-            "rqueue: scheduler %s cannot retract its heartbeat for %s: no DELETE "
+            "pgjob: scheduler %s cannot retract its heartbeat for %s: no DELETE "
             "on runtime_heartbeats. Readiness will report this scheduler as "
             "feeding those queues until the staleness window expires. Re-run "
             "provision_role for this scheduler's role to grant it.",
@@ -261,7 +261,7 @@ class Scheduler:
             )
             if job is None:
                 self.logger.debug(
-                    "rqueue: occurrence %s of schedule %s was already fired",
+                    "pgjob: occurrence %s of schedule %s was already fired",
                     occurrence_at,
                     schedule.name,
                 )
@@ -316,8 +316,8 @@ class Scheduler:
                 max_attempts=schedule.max_attempts,
                 concurrency_key=schedule.concurrency_key,
                 metadata={
-                    "rqueue.schedule": schedule.name,
-                    "rqueue.occurrence_at": occurrence_at.isoformat(),
+                    "pgjob.schedule": schedule.name,
+                    "pgjob.occurrence_at": occurrence_at.isoformat(),
                 },
             ),
             queue_name=schedule.queue,

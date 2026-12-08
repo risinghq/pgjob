@@ -13,8 +13,8 @@ from datetime import UTC, datetime, timedelta
 import asyncpg
 import pytest
 
-from rqueue import Admin, Lease, LeaseLost, Queue, RetryPolicy
-from rqueue.models import JobState
+from pgjob import Admin, Lease, LeaseLost, Queue, RetryPolicy
+from pgjob.models import JobState
 
 
 async def _claim_one(queue: Queue, task: str, *, lease_seconds: float = 60) -> Lease:

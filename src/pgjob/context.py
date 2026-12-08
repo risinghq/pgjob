@@ -5,7 +5,7 @@ heartbeat, a logger with structured fields, the cancellation request, and
 the :meth:`TaskContext.will_retry` decision hook. There is no connection, no
 SQL, and no way to move the job between states from inside a handler; outcomes
 are expressed by returning or by raising one of the signals in
-:mod:`rqueue.errors`.
+:mod:`pgjob.errors`.
 """
 
 from __future__ import annotations
@@ -16,12 +16,12 @@ import uuid
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any, Final
 
-from rqueue.errors import CancelJob, Retry
-from rqueue.retry import RetryPolicy
+from pgjob.errors import CancelJob, Retry
+from pgjob.retry import RetryPolicy
 
 __all__ = ["TaskContext"]
 
-_LOGGER: Final = logging.getLogger("rqueue.task")
+_LOGGER: Final = logging.getLogger("pgjob.task")
 
 
 class TaskContext:
@@ -124,7 +124,7 @@ class TaskContext:
     async def heartbeat(self) -> bool:
         """Extend the lease, and report whether cancellation was requested.
 
-        Raises :class:`~rqueue.errors.LeaseLost` if this attempt no longer owns
+        Raises :class:`~pgjob.errors.LeaseLost` if this attempt no longer owns
         the job -- a long-running handler can use that to abandon work another
         worker has already taken over.
         """

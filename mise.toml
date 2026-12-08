@@ -26,6 +26,22 @@ test-integration = "bash scripts/integration.sh"
 
 test-pipeline = "bash scripts/integration.sh tests/integration/test_master_pipeline.py"
 
+[tasks.build]
+description = "Build the sdist and wheel and check the wheel installs on its own"
+run = [
+  "rm -rf dist",
+  "uv build",
+  "bash scripts/check-install.sh dist",
+]
+
+[tasks."verify:release"]
+description = "Check that RELEASE_TAG, the package version and the release notes agree"
+run = "bash scripts/verify-release.sh"
+
+[tasks.check]
+description = "Run every gate that needs no PostgreSQL"
+depends = ["lint", "test", "build"]
+
 doctor = [
   "uv run python --version",
   "uv --version",
@@ -53,8 +69,8 @@ rm -rf "$PWD/.data/postgres"
 """
 
 [tasks."db:migrate"]
-description = "Apply rqueue migrations to the local development database"
+description = "Apply pgjob migrations to the local development database"
 depends = ["db:start"]
 run = """
-uv run rqueue --database-url "${RQUEUE_DATABASE_URL:-$(bash scripts/cluster.sh url "$PWD/.data/postgres")}" migrate
+uv run pgjob --database-url "${PGJOB_DATABASE_URL:-$(bash scripts/cluster.sh url "$PWD/.data/postgres")}" migrate
 """

@@ -2,12 +2,12 @@
 
 ## Install the schema
 
-`rqueue migrate` applies every pending migration. It takes an advisory lock and
-is forward-only. Nothing else changes the schema: importing rqueue or starting a
+`pgjob migrate` applies every pending migration. It takes an advisory lock and
+is forward-only. Nothing else changes the schema: importing pgjob or starting a
 worker never does.
 
 ```console
-$ rqueue --database-url "$DATABASE_URL" migrate
+$ pgjob --database-url "$DATABASE_URL" migrate
 applied 0001_core
 applied 0002_scheduling
 applied 0003_queue_pause
@@ -22,18 +22,18 @@ applied 0011_scheduler_enqueue_grant
 ```
 
 The queue tables live in their own schema, `task_queue` by default. Pass
-`--schema` or set `RQUEUE_SCHEMA` to change it. `rqueue status` prints the
+`--schema` or set `PGJOB_SCHEMA` to change it. `pgjob status` prints the
 applied and pending migrations as JSON and exits 1 when any are pending.
 `migrate --target N` stops after migration `N`, which is how you test a staged
 upgrade.
 
-From Python, call `rqueue.migrations.migrate(connection, schema=...)`.
+From Python, call `pgjob.migrations.migrate(connection, schema=...)`.
 
 ## Upgrade
 
 An upgrade has two steps:
 
-1. `rqueue migrate` moves the schema forward.
+1. `pgjob migrate` moves the schema forward.
 2. [Re-provision every role](#re-provision-roles). Privileges move only when you
    run `provision_role` again.
 
@@ -45,7 +45,7 @@ An upgrade has two steps:
 | 0010      | concurrency slots record their holder    | [stop the fleet and let the leases end](#running-processes)   |
 | 0011      | adds a grant to existing scheduler roles | nothing                                                       |
 
-Apply all pending migrations in one `rqueue migrate`.
+Apply all pending migrations in one `pgjob migrate`.
 
 ### Running processes
 
@@ -63,13 +63,17 @@ Nothing is applied when it refuses. It refuses when:
 - a concurrency slot is still leased (0010).
 
 ```console
-$ rqueue migrate
+$ pgjob migrate
 error: migration 0005_queue_scoped_runtime failed: rqueue: 1 runtime heartbeat row(s) present
 HINT:  Stop every rqueue worker and scheduler and confirm the processes have
 exited. Then DELETE FROM task_queue.runtime_heartbeats, wait one poll interval,
 and check it is still empty -- a process that had not yet ticked refills it,
 which is the only way to see one. Re-run the migration, then deploy.
 ```
+
+The message says rqueue, the package's former name. A migration is checksummed
+once applied, so its text keeps that name, and so does the `rqueue_<schema>`
+channel its wake triggers notify.
 
 To pass the check:
 
@@ -81,15 +85,15 @@ To pass the check:
 4. For 0010, wait for the leases to end, bounded by the `lease_duration` the
    workers ran with, or run `DELETE FROM task_queue.concurrency_slots` once
    nothing runs.
-5. Run `rqueue migrate`, then deploy.
+5. Run `pgjob migrate`, then deploy.
 
 The check is an empty table, not a recent heartbeat, because a worker with a
-long `poll_interval` is alive with an old one. rqueue never deletes these rows,
+long `poll_interval` is alive with an old one. pgjob never deletes these rows,
 and a running process rewrites its own within one poll interval.
 
 Each migration runs the check again. A migration body runs once, so a database
 that applied 0005 in an earlier release never repeats that check when it picks
-up 0008. Applying every pending migration in one `rqueue migrate` is safe after
+up 0008. Applying every pending migration in one `pgjob migrate` is safe after
 the steps above.
 
 #### Known limits
@@ -120,7 +124,7 @@ needs a row:
 
 ```python
 import asyncpg
-from rqueue.roles import grant_queues
+from pgjob.roles import grant_queues
 
 
 async def grant_retention_cron(migration_dsn: str) -> None:
@@ -148,13 +152,13 @@ is exact.
 
 ## Re-provision roles
 
-After upgrading rqueue, run `provision_role` again for every role. The grant
-table belongs to the release in `rqueue.roles`, not to the schema, so `migrate`
+After upgrading pgjob, run `provision_role` again for every role. The grant
+table belongs to the release in `pgjob.roles`, not to the schema, so `migrate`
 leaves each role with what the release that provisioned it handed out.
 
 ```python
 import asyncpg
-from rqueue.roles import Capability, provision_role
+from pgjob.roles import Capability, provision_role
 
 
 async def reprovision_cron_runner(migration_dsn: str) -> None:

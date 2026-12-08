@@ -8,8 +8,8 @@ from datetime import timedelta
 
 import asyncpg
 
-from rqueue import Queue, Schedule, Scheduler, ScheduleSpec, TaskContext, Worker
-from rqueue.models import JobState
+from pgjob import Queue, Schedule, Scheduler, ScheduleSpec, TaskContext, Worker
+from pgjob.models import JobState
 
 from .support import eventually, running
 
@@ -44,7 +44,7 @@ async def test_one_occurrence_produces_one_job(queue: Queue) -> None:
     assert len(created) == 1
     assert created[0].task == "maintenance"
     assert created[0].payload == {"kind": "vacuum"}
-    assert created[0].metadata["rqueue.schedule"] == stored.name
+    assert created[0].metadata["pgjob.schedule"] == stored.name
 
     # Ticking again for the same instant must not fire it twice.
     assert await scheduler.tick(now=moment) == []
@@ -136,7 +136,7 @@ async def test_catch_up_after_an_outage_is_bounded(queue: Queue) -> None:
     # Ten minutes of downtime on a per-minute schedule; catchup=3 collapses it.
     created = await scheduler.tick(now=stored.created_at + timedelta(minutes=10))
     assert len(created) == 3
-    instants = [job.metadata["rqueue.occurrence_at"] for job in created]
+    instants = [job.metadata["pgjob.occurrence_at"] for job in created]
     assert instants == sorted(instants), "catch-up runs oldest first"
 
 

@@ -1,7 +1,7 @@
-"""A non-durable, recording stand-in for :class:`rqueue.Queue`, for unit tests.
+"""A non-durable, recording stand-in for :class:`pgjob.Queue`, for unit tests.
 
-It is not exported from :mod:`rqueue`. It runs the production validation in
-:meth:`rqueue.Queue.build_insert` and records the row instead of writing it. It
+It is not exported from :mod:`pgjob`. It runs the production validation in
+:meth:`pgjob.Queue.build_insert` and records the row instead of writing it. It
 does not simulate transactions, dedupe conflicts, claiming or leases.
 """
 
@@ -14,17 +14,17 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any, cast
 
-from rqueue.errors import ConfigurationError, UnknownTask, ValidationError
-from rqueue.limits import MAX_ENQUEUE_BATCH
-from rqueue.models import Job, JobRequest, JobState
-from rqueue.queue import ConflictMode, Queue, _as_seconds
-from rqueue.retry import RetryPolicy, RetryPolicyData
-from rqueue.storage import JobInsert
+from pgjob.errors import ConfigurationError, UnknownTask, ValidationError
+from pgjob.limits import MAX_ENQUEUE_BATCH
+from pgjob.models import Job, JobRequest, JobState
+from pgjob.queue import ConflictMode, Queue, _as_seconds
+from pgjob.retry import RetryPolicy, RetryPolicyData
+from pgjob.storage import JobInsert
 
 if TYPE_CHECKING:
     import asyncpg
 
-    from rqueue.connection import Connection
+    from pgjob.connection import Connection
 
 __all__ = ["RecordedEnqueue", "RecordingQueue"]
 
@@ -68,7 +68,7 @@ class RecordedEnqueue:
 
 
 class RecordingQueue(Queue):
-    """A :class:`~rqueue.Queue` that validates enqueue calls and records them."""
+    """A :class:`~pgjob.Queue` that validates enqueue calls and records them."""
 
     def __init__(
         self,

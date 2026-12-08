@@ -7,7 +7,7 @@ from typing import cast
 import asyncpg
 import pytest
 
-from rqueue.roles import _resolve_privileges, _tracks_multiple_grantors
+from pgjob.roles import _resolve_privileges, _tracks_multiple_grantors
 
 
 @pytest.mark.parametrize(

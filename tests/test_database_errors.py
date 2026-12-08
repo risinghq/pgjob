@@ -5,8 +5,8 @@ from __future__ import annotations
 import asyncpg
 import pytest
 
-from rqueue import ConfigurationError
-from rqueue.database_errors import is_permanent, raise_if_permanent
+from pgjob import ConfigurationError
+from pgjob.database_errors import is_permanent, raise_if_permanent
 
 
 def test_a_missing_privilege_is_permanent() -> None:

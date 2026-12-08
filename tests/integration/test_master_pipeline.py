@@ -21,7 +21,7 @@ from datetime import timedelta
 import asyncpg
 import pytest
 
-from rqueue import (
+from pgjob import (
     Admin,
     AlreadyEnqueued,
     LeaseLost,
@@ -33,7 +33,7 @@ from rqueue import (
     TaskContext,
     Worker,
 )
-from rqueue.models import AttemptOutcome, JobState
+from pgjob.models import AttemptOutcome, JobState
 
 from .support import eventually, running
 

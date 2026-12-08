@@ -13,8 +13,8 @@ import uuid
 import asyncpg
 import pytest
 
-from rqueue import LeaseLost, Queue, TaskContext, Worker
-from rqueue.models import AttemptOutcome, JobState
+from pgjob import LeaseLost, Queue, TaskContext, Worker
+from pgjob.models import AttemptOutcome, JobState
 
 from .support import eventually, running
 

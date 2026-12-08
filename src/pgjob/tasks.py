@@ -7,14 +7,14 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from typing import Any
 
-from rqueue.context import TaskContext
-from rqueue.errors import ConfigurationError, ValidationError
-from rqueue.limits import (
+from pgjob.context import TaskContext
+from pgjob.errors import ConfigurationError, ValidationError
+from pgjob.limits import (
     MAX_TASK_NAME_LENGTH,
     validate_name,
     validate_timeout,
 )
-from rqueue.retry import RetryPolicy, RetryPolicyData
+from pgjob.retry import RetryPolicy, RetryPolicyData
 
 __all__ = [
     "PayloadDecoder",

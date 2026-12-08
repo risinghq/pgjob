@@ -5,7 +5,7 @@ privileges its job needs.
 
 ```python
 import asyncpg
-from rqueue.roles import Capability, provision_role
+from pgjob.roles import Capability, provision_role
 
 
 async def provision_api_producer(migration_dsn: str) -> None:
@@ -26,15 +26,15 @@ async def provision_api_producer(migration_dsn: str) -> None:
 The same from the command line:
 
 ```console
-$ rqueue grant-role --role api_producer --capability produce --queue compute
+$ pgjob grant-role --role api_producer --capability produce --queue compute
 ```
 
 The migration role owns the schema and is the only role that runs DDL. Row-level
 security policies scope each role to its queues. The policies read rows in
 `role_queue_grants`, so granting a queue inserts a row and never changes a
-policy. `grant_queues` and `revoke_role` in `rqueue.roles` change those rows.
+policy. `grant_queues` and `revoke_role` in `pgjob.roles` change those rows.
 
-After you upgrade rqueue, run `provision_role` again for every role. See
+After you upgrade pgjob, run `provision_role` again for every role. See
 [Re-provision roles](migrations.md#re-provision-roles).
 
 ## Capabilities
@@ -68,13 +68,13 @@ a cutoff in the past, and a bounded batch. A crafted call cannot reach a
 
 ## Purge
 
-`Admin.purge()` and `rqueue purge` call that routine, so they are what `PURGE`
+`Admin.purge()` and `pgjob purge` call that routine, so they are what `PURGE`
 authorizes. There is no other path.
 
 ```python
 from datetime import timedelta
 
-from rqueue import Admin
+from pgjob import Admin
 
 
 async def purge_compute(pool) -> int:
@@ -96,7 +96,7 @@ the number of deleted jobs.
 - Name only terminal states (`succeeded`, `failed`, `cancelled`). A live state
   raises.
 - The cutoff must be timezone-aware. This holds for every instant that a caller
-  passes to rqueue.
+  passes to pgjob.
 - Deleting a job also deletes its attempts, slots, and occurrences.
 
 ## Row-level security

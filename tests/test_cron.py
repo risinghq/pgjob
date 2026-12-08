@@ -6,8 +6,8 @@ from datetime import datetime
 
 import pytest
 
-from rqueue.cron import CronExpression, resolve_timezone
-from rqueue.errors import ValidationError
+from pgjob.cron import CronExpression, resolve_timezone
+from pgjob.errors import ValidationError
 
 UTC = resolve_timezone("UTC")
 LIMA = resolve_timezone("America/Lima")

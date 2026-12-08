@@ -8,9 +8,9 @@ import uuid
 
 import pytest
 
-from rqueue.context import TaskContext
-from rqueue.errors import CancelJob, PermanentFailure, Retry
-from rqueue.retry import RetryPolicy
+from pgjob.context import TaskContext
+from pgjob.errors import CancelJob, PermanentFailure, Retry
+from pgjob.retry import RetryPolicy
 
 
 @pytest.mark.parametrize(

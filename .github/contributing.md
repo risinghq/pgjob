@@ -1,4 +1,4 @@
-# Contributing to rqueue
+# Contributing to pgjob
 
 For a change that is not small, open an issue first and describe what you want
 to change.
@@ -27,6 +27,8 @@ $ mise run test-integration  # integration suite on a disposable database
 $ mise run test-pipeline     # the master pipeline test only
 $ mise run lint              # ruff check, ruff format --check, mypy --strict
 $ mise run fix               # ruff check --fix, ruff format
+$ mise run build             # build, then install the wheel in a fresh venv
+$ mise run check             # lint, test and build
 ```
 
 CI runs the same checks. The fast suite runs on Python 3.13 and 3.14. The
@@ -46,8 +48,8 @@ The fast suite needs no database. Integration tests are marked
 
 `scripts/integration.sh` runs the integration suite:
 
-1. Creates a database named `rqueue_integration_<timestamp>_<pid>`.
-2. Runs `rqueue migrate` against it as the database owner.
+1. Creates a database named `pgjob_integration_<timestamp>_<pid>`.
+2. Runs `pgjob migrate` against it as the database owner.
 3. Provisions a role with the `produce` and `consume` capabilities on the queue
    `scoped`. The tests that exercise least-privilege behavior connect as this
    role.
@@ -66,7 +68,7 @@ By default every run starts its own PostgreSQL cluster in a temporary directory
 on a free port and removes it on exit, so runs never share a server and any
 number of them can run at once. One test stops and starts that cluster to check
 that a database restart only delays work. To use another server, set
-`RQUEUE_DATABASE_URL` to a URL whose user can create databases and roles. The
+`PGJOB_DATABASE_URL` to a URL whose user can create databases and roles. The
 script then starts no cluster, and that test is skipped. CI does this with a
 PostgreSQL service container.
 
@@ -86,3 +88,22 @@ the previous release's heartbeat statement, as the tests for those migrations in
 [`tests/integration/test_operations.py`](../tests/integration/test_operations.py)
 do. [Migrations](../docs/migrations.md#running-processes) describes what an
 operator does when one refuses.
+
+## Releasing
+
+A pushed `v*` tag publishes a release. `.github/workflows/release.yml` runs CI,
+checks the tag against the package version, builds and smoke-installs the wheel,
+publishes it to PyPI through trusted publishing (environment `pypi`), then
+creates the GitHub Release.
+
+1. Set `version` in `pyproject.toml` and run `uv lock`.
+2. Rewrite `.github/release-notes.md` for this release. Its first line must be
+   `pgjob X.Y.Z is out.`, or the workflow stops before it builds. GitHub appends
+   its generated change list below it.
+3. Run `mise run check` and `mise run verify:release`, then merge.
+4. Tag the merged commit and push the tag:
+
+   ```console
+   $ git tag -s vX.Y.Z -m "pgjob X.Y.Z"
+   $ git push origin vX.Y.Z
+   ```

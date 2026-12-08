@@ -6,7 +6,7 @@ Queue scoping comes from row-level-security policies driven by rows in
 DDL statements (``CREATE ROLE``, ``GRANT``, ...) are assembled server-side with
 ``format('... %I ... %L', $1, $2)``, because PostgreSQL has no bind parameter
 for an identifier. The DML against ``role_queue_grants`` interpolates the
-schema, which has passed :func:`~rqueue.limits.validate_identifier`.
+schema, which has passed :func:`~pgjob.limits.validate_identifier`.
 """
 
 from __future__ import annotations
@@ -16,11 +16,11 @@ import re
 from collections.abc import Iterable, Sequence
 from typing import TYPE_CHECKING, Final
 
-from rqueue.errors import ValidationError
-from rqueue.limits import validate_identifier
+from pgjob.errors import ValidationError
+from pgjob.limits import validate_identifier
 
 if TYPE_CHECKING:
-    from rqueue.connection import Connection
+    from pgjob.connection import Connection
 
 __all__ = ["Capability", "grant_queues", "provision_role", "revoke_role"]
 
