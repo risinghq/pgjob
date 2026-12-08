@@ -340,9 +340,7 @@ class Worker:
         for entry in claimed:
             job_id = entry.job.id
             self._leases[job_id] = entry
-            task = asyncio.create_task(
-                self._execute(entry), name=f"pgjob-job-{job_id}"
-            )
+            task = asyncio.create_task(self._execute(entry), name=f"pgjob-job-{job_id}")
             self._running[job_id] = task
             task.add_done_callback(
                 lambda _task, job_id=job_id: self._forget(job_id)  # type: ignore[misc]
