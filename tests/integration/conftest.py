@@ -15,7 +15,7 @@ from collections.abc import AsyncIterator, Iterator
 import asyncpg
 import pytest
 
-from rqueue import Admin, Queue
+from pgjob import Admin, Queue
 
 pytestmark = pytest.mark.integration
 
@@ -31,10 +31,10 @@ def pytest_collection_modifyitems(
 
 @pytest.fixture(scope="session")
 def admin_dsn() -> str:
-    dsn = os.environ.get("RQUEUE_ADMIN_DATABASE_URL")
+    dsn = os.environ.get("PGJOB_ADMIN_DATABASE_URL")
     if not dsn:
         pytest.skip(
-            "integration tests need RQUEUE_ADMIN_DATABASE_URL; "
+            "integration tests need PGJOB_ADMIN_DATABASE_URL; "
             "run them through scripts/integration.sh (mise run test-integration)"
         )
     return dsn
@@ -42,12 +42,12 @@ def admin_dsn() -> str:
 
 @pytest.fixture(scope="session")
 def app_dsn() -> str | None:
-    return os.environ.get("RQUEUE_APP_DATABASE_URL")
+    return os.environ.get("PGJOB_APP_DATABASE_URL")
 
 
 @pytest.fixture(scope="session")
 def app_role() -> str | None:
-    return os.environ.get("RQUEUE_APP_ROLE")
+    return os.environ.get("PGJOB_APP_ROLE")
 
 
 @pytest.fixture

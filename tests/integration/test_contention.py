@@ -7,8 +7,8 @@ import uuid
 
 import asyncpg
 
-from rqueue import Job, Queue
-from rqueue.models import Lease
+from pgjob import Job, Queue
+from pgjob.models import Lease
 
 
 async def test_many_direct_claimers_do_not_duplicate_or_starve(

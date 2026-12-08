@@ -11,9 +11,9 @@ from typing import Any
 
 import asyncpg
 
-from rqueue import Admin, Connection, Queue
-from rqueue.models import TERMINAL_STATES
-from rqueue.storage import Storage
+from pgjob import Admin, Connection, Queue
+from pgjob.models import TERMINAL_STATES
+from pgjob.storage import Storage
 
 JOBS_TABLE = "task_queue.jobs"
 JOBS_RELATION = "jobs"

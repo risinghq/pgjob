@@ -11,9 +11,9 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from rqueue.connection import Row
-from rqueue.errors import ConfigurationError
-from rqueue.retry import RetryPolicyData
+from pgjob.connection import Row
+from pgjob.errors import ConfigurationError
+from pgjob.retry import RetryPolicyData
 
 __all__ = [
     "Attempt",
@@ -31,7 +31,7 @@ class JobState(enum.StrEnum):
 
     ``PENDING`` and ``LEASED`` are active; the rest are terminal. A terminal
     job only becomes runnable again through the explicit operator retry
-    operation in :mod:`rqueue.admin`.
+    operation in :mod:`pgjob.admin`.
     """
 
     PENDING = "pending"
@@ -131,7 +131,7 @@ class Lease:
 
     A lease is plain data. A process that did not claim the job, such as an
     API server acting for a remote worker, rebuilds it from the job id and
-    token with :meth:`rqueue.Queue.lease`.
+    token with :meth:`pgjob.Queue.lease`.
     """
 
     job: Job
@@ -212,7 +212,7 @@ class Schedule:
 class JobRequest:
     """One job in an ``enqueue_many`` batch.
 
-    Mirrors the keyword arguments of :meth:`rqueue.Queue.enqueue` so a caller
+    Mirrors the keyword arguments of :meth:`pgjob.Queue.enqueue` so a caller
     can build a batch without learning a second vocabulary.
     """
 

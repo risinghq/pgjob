@@ -9,8 +9,8 @@ from collections.abc import AsyncIterator
 import asyncpg
 import pytest
 
-from rqueue import Admin, Queue, TaskContext, Worker
-from rqueue.errors import ValidationError
+from pgjob import Admin, Queue, TaskContext, Worker
+from pgjob.errors import ValidationError
 
 from .support import eventually, running
 
@@ -264,7 +264,7 @@ async def test_a_scoped_role_cannot_pause_or_resume_a_queue(
     A blanket table grant on queue_pauses would leave every test above passing
     while handing any worker or producer replica the fleet-wide off switch, so
     this is the half that proves the grant is still least privilege -- asserted
-    against the real scoped role rather than against the grant table rqueue
+    against the real scoped role rather than against the grant table pgjob
     builds it from.
     """
     if app_dsn is None:

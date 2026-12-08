@@ -3,7 +3,7 @@
 A `Worker` serves one queue.
 
 ```python
-from rqueue import Queue, Worker
+from pgjob import Queue, Worker
 
 
 async def serve(queue: Queue) -> None:
@@ -57,7 +57,7 @@ unreachable, and log `could not reach PostgreSQL; retrying`. A missing privilege
 (SQLSTATE 42501) is the same on every tick, so `run()` raises
 `ConfigurationError` and names `provision_role` as the fix. Every other database
 error is retried, including a missing table or column, so a worker that starts
-on a schema that is behind recovers once `rqueue migrate` has run. A schema that
+on a schema that is behind recovers once `pgjob migrate` has run. A schema that
 does not exist at all fails the start-up check instead.
 
 ## Blocking work
@@ -67,7 +67,7 @@ A handler is always `async`. Wrap blocking calls in `asyncio.to_thread`:
 ```python
 import asyncio
 
-from rqueue import Queue
+from pgjob import Queue
 
 
 def register_simulate(queue: Queue) -> None:
@@ -79,7 +79,7 @@ def register_simulate(queue: Queue) -> None:
 `run_numba_kernel` stands for your own blocking function.
 
 `Worker` installs a `ThreadPoolExecutor` with `concurrency` threads as the event
-loop's default executor ([`src/rqueue/executor.py`](../src/rqueue/executor.py)).
+loop's default executor ([`src/pgjob/executor.py`](../src/pgjob/executor.py)).
 A bare `asyncio.to_thread(...)` is therefore limited to the worker's capacity.
 Set `executor_max_workers` to size the pool separately, or
 `install_default_executor=False` to leave the loop alone.
@@ -106,7 +106,7 @@ cancelled:
 import asyncio
 import threading
 
-from rqueue import Queue
+from pgjob import Queue
 
 
 def register_render(queue: Queue) -> None:

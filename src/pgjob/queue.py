@@ -11,14 +11,14 @@ from typing import Any, Literal
 
 import asyncpg
 
-from rqueue.connection import Connection
-from rqueue.errors import (
+from pgjob.connection import Connection
+from pgjob.errors import (
     AlreadyEnqueued,
     ConfigurationError,
     UnknownTask,
     ValidationError,
 )
-from rqueue.limits import (
+from pgjob.limits import (
     MAX_CONCURRENCY_KEY_LENGTH,
     MAX_DEDUPE_KEY_LENGTH,
     MAX_ENQUEUE_BATCH,
@@ -39,10 +39,10 @@ from rqueue.limits import (
     validate_scheduled_at,
     validate_timeout,
 )
-from rqueue.models import Job, JobRequest, JobState, Lease, QueueStats
-from rqueue.retry import RetryPolicy, RetryPolicyData
-from rqueue.storage import JobInsert, Storage
-from rqueue.tasks import (
+from pgjob.models import Job, JobRequest, JobState, Lease, QueueStats
+from pgjob.retry import RetryPolicy, RetryPolicyData
+from pgjob.storage import JobInsert, Storage
+from pgjob.tasks import (
     PayloadDecoder,
     TaskDeclaration,
     TaskHandler,
@@ -109,7 +109,7 @@ class Queue:
 
         A declaration is canonical for a task name. Repeating a declaration
         with an explicitly different retry policy or timeout raises
-        :class:`~rqueue.errors.ValidationError`; retry_on and retry_if are
+        :class:`~pgjob.errors.ValidationError`; retry_on and retry_if are
         worker-registration hooks and are rejected here. Otherwise the
         existing declaration is returned.
         """
@@ -516,7 +516,7 @@ class Queue:
         Each lease lasts ``lease_seconds`` unless :meth:`heartbeat` extends it.
         When the lease lapses, the next worker tick returns the job to
         ``pending``, and every write under the old token raises
-        :class:`~rqueue.errors.LeaseLost`.
+        :class:`~pgjob.errors.LeaseLost`.
         """
         worker_id = validate_name(
             worker_id, kind="worker_id", max_length=MAX_WORKER_ID_LENGTH
@@ -544,7 +544,7 @@ class Queue:
     ) -> Lease:
         """Rebuild the lease that ``token`` holds on ``job_id``.
 
-        Raises :class:`~rqueue.errors.LeaseLost` when the token is no longer
+        Raises :class:`~pgjob.errors.LeaseLost` when the token is no longer
         current: the job finished, its lease expired, or another attempt took
         it.
         """
@@ -562,7 +562,7 @@ class Queue:
         """Extend the lease to ``lease_seconds`` from now.
 
         Returns whether someone asked to cancel the job. Raises
-        :class:`~rqueue.errors.LeaseLost` when the token is no longer current.
+        :class:`~pgjob.errors.LeaseLost` when the token is no longer current.
         """
         return await self.storage.heartbeat(
             connection,

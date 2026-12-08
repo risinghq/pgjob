@@ -1,12 +1,12 @@
-# rqueue requirements
+# pgjob requirements
 
-This document defines rqueue's current behavior and links to the document that
+This document defines pgjob's current behavior and links to the document that
 owns each detail. The test modules that prove the contract are listed in
 [section 10](#10-acceptance-criteria).
 
 ## 1. Purpose
 
-rqueue is a small, durable PostgreSQL task queue for Python applications that
+pgjob is a small, durable PostgreSQL task queue for Python applications that
 use `asyncpg`. Its defining feature is _transactional enqueueing_: an
 application writes its own rows and enqueues a job through the same
 `asyncpg.Connection` and PostgreSQL transaction.
@@ -14,7 +14,7 @@ application writes its own rows and enqueues a job through the same
 The queue speaks asyncpg natively, so it shares the application's pool and
 connection type. A process runs one PostgreSQL driver, not two.
 
-rqueue supports durable chained jobs, delayed retries, periodic jobs, named
+pgjob supports durable chained jobs, delayed retries, periodic jobs, named
 concurrency locks, worker-crash recovery, and observable job state. It is a task
 queue. It is not a workflow engine, an ORM, a generic database layer, or a
 distributed transaction coordinator.
@@ -23,13 +23,13 @@ distributed transaction coordinator.
 
 - Python 3.13 or later.
 - PostgreSQL 14 or later. Where a statement exists only in a later release, the
-  server version decides which form rqueue issues. `provision_role` names the
+  server version decides which form pgjob issues. `provision_role` names the
   grantor in `REVOKE ... GRANTED BY` on 16 and later, and issues a bare `REVOKE`
   on 14 and 15, which record one grantor per membership.
 - `asyncpg` is the only database driver and the only runtime dependency.
 - The public API is asyncio-native. It has no synchronous API, no other driver
   adapter, and no broker abstraction.
-- The package owns versioned PostgreSQL migrations. Importing rqueue and
+- The package owns versioned PostgreSQL migrations. Importing pgjob and
   starting a worker never create or change the schema. See
   [Migrations](migrations.md).
 - The queue accepts an `asyncpg.Connection`. Any code that runs on that same
@@ -40,7 +40,7 @@ distributed transaction coordinator.
 ### Delivery and idempotency
 
 - Delivery is at least once. A handler can run again after a crash, a lease
-  expiry, or a network failure that hides the outcome of an attempt. rqueue
+  expiry, or a network failure that hides the outcome of an attempt. pgjob
   never claims exactly-once execution, so handlers and their external side
   effects must be idempotent. See [Delivery](delivery.md).
 - A job has an immutable UUID id, a task name, a JSON payload, a queue name,
@@ -61,7 +61,7 @@ distributed transaction coordinator.
 - `dedupe_key` is scoped to a queue and held while the job is `pending` or
   `leased`. A concurrent enqueue of an active key returns the existing job or
   raises `AlreadyEnqueued`, as `on_conflict` says. The caller always chooses,
-  and rqueue never absorbs an enqueue silently. See [Keys](keys.md).
+  and pgjob never absorbs an enqueue silently. See [Keys](keys.md).
 - A `NOTIFY` wakes idle workers. A trigger sends it when a job becomes
   immediately claimable or a paused queue resumes, with the queue name as the
   payload. A heartbeat or any update that makes nothing claimable sends none.
@@ -126,8 +126,8 @@ Behavior the API guarantees:
   reads, so a paused queue yields no claimable job for any worker, whatever that
   worker believes. A job already leased is unaffected. See
   [Pausing a queue](pausing.md).
-- `rqueue.testing.RecordingQueue` records validated enqueue calls without a
-  database. The `rqueue` package does not export it. See [Testing](testing.md).
+- `pgjob.testing.RecordingQueue` records validated enqueue calls without a
+  database. The `pgjob` package does not export it. See [Testing](testing.md).
 
 ## 5. Retry, failure, and cancellation
 
@@ -170,9 +170,9 @@ Behavior the API guarantees:
 - Attempt records are a separate table and are not updated after an attempt
   ends.
 - Each index is declared in its migration beside the query it serves.
-- `rqueue migrate` and `rqueue.migrations.migrate` are the only calls that
+- `pgjob migrate` and `pgjob.migrations.migrate` are the only calls that
   change the schema. They take an advisory lock. Migrations are forward-only,
-  run each migration in a transaction, and are checksummed, so rqueue refuses
+  run each migration in a transaction, and are checksummed, so pgjob refuses
   an edited migration and a schema newer than the package. The integration
   suite migrates an empty database and upgrades from every shipped version.
 - A migration that the previous release's running code cannot survive checks for
@@ -195,19 +195,19 @@ Behavior the API guarantees:
 
 ## 8. Security and resource limits
 
-- rqueue never executes code, SQL, shell commands, or serialized Python objects
+- pgjob never executes code, SQL, shell commands, or serialized Python objects
   from a payload.
 - Payload size, metadata size, name and key lengths, error text, attempts,
   priority, scheduling horizon, batch sizes, lease duration, purge limit, and
   worker concurrency are bounded. The bounds and their validators are in
-  [`src/rqueue/limits.py`](../src/rqueue/limits.py). A violation raises
+  [`src/pgjob/limits.py`](../src/pgjob/limits.py). A violation raises
   `ValidationError` before a statement is sent. A bound stored in a column is
   also a `CHECK` constraint, so a direct SQL writer cannot exceed it. A bound
   that Python and a migration both state is tested to agree. The purge limit has
   that test.
 - SQL is static and parameterized. The only interpolated text is the schema
   name, after `validate_identifier` accepts it. All of it is in
-  [`src/rqueue/storage.py`](../src/rqueue/storage.py) and the role code.
+  [`src/pgjob/storage.py`](../src/pgjob/storage.py) and the role code.
 
 ### Roles and row-level security
 
@@ -263,7 +263,7 @@ actor that may cause each transition. The rules are:
 
 ## 9. Scope
 
-rqueue does not provide:
+pgjob does not provide:
 
 - exactly-once execution or distributed transactions;
 - arbitrary callable serialization, task discovery, pickle, or a plugin system;

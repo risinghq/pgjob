@@ -1,6 +1,6 @@
 # Architecture
 
-rqueue stores jobs in PostgreSQL and moves them through their states with SQL
+pgjob stores jobs in PostgreSQL and moves them through their states with SQL
 statements. The Python code validates input, runs handlers, and decides which
 statement to issue. PostgreSQL holds the state.
 
@@ -21,7 +21,7 @@ statement to issue. PostgreSQL holds the state.
    worker's statement matches nothing.
 
 `Scheduler.tick` creates jobs for due cron schedules. It inserts the occurrence
-key and the job in one transaction. `Admin` and the `rqueue` command inspect and
+key and the job in one transaction. `Admin` and the `pgjob` command inspect and
 change jobs from outside the worker loop.
 
 [Delivery](delivery.md) describes states and leases. [Storage](storage.md)
@@ -30,7 +30,7 @@ of shared state.
 
 ## Modules
 
-All paths are under [`src/rqueue/`](../src/rqueue/).
+All paths are under [`src/pgjob/`](../src/pgjob/).
 
 | Module         | Responsibility                                                                      |
 | -------------- | ----------------------------------------------------------------------------------- |
@@ -38,7 +38,7 @@ All paths are under [`src/rqueue/`](../src/rqueue/).
 | `worker.py`    | `Worker`: claim, run, and finalize jobs under a lease                               |
 | `scheduler.py` | `Scheduler`: periodic schedules, fired through the occurrence-key table             |
 | `admin.py`     | `Admin`: inspection and administration                                              |
-| `cli.py`       | the `rqueue` command                                                                |
+| `cli.py`       | the `pgjob` command                                                                |
 | `storage.py`   | every runtime SQL statement, and the only module that touches job and schedule rows |
 | `migrations/`  | schema DDL and the migration runner                                                 |
 | `roles.py`     | capability grants and `provision_role`                                              |
@@ -52,7 +52,7 @@ All paths are under [`src/rqueue/`](../src/rqueue/).
 | `models.py`    | job state, jobs, attempts, schedules, and statistics                                |
 | `cron.py`      | validated cron expressions                                                          |
 | `errors.py`    | the exception hierarchy                                                             |
-| `testing.py`   | `RecordingQueue`, which `rqueue` does not export                                    |
+| `testing.py`   | `RecordingQueue`, which `pgjob` does not export                                    |
 
 ## Boundaries
 
@@ -61,7 +61,7 @@ All paths are under [`src/rqueue/`](../src/rqueue/).
   after `limits.validate_identifier` accepts it. Role provisioning in `roles.py`
   builds statements with PostgreSQL's `format('%I', ...)`.
 - **Migrations are the only DDL.** Nothing runs them at import or at worker
-  startup. `rqueue migrate` and `rqueue.migrations.migrate` do. See
+  startup. `pgjob migrate` and `pgjob.migrations.migrate` do. See
   [Migrations](migrations.md).
 - **Handlers get no SQL access.** `TaskContext` carries the job id, queue, task
   name, attempt numbers, metadata, a logger, `heartbeat()`, cancellation state,
@@ -74,7 +74,7 @@ All paths are under [`src/rqueue/`](../src/rqueue/).
 
 | Path                 | Holds                                                                |
 | -------------------- | -------------------------------------------------------------------- |
-| `src/rqueue/`        | the package                                                          |
+| `src/pgjob/`        | the package                                                          |
 | `tests/`             | the fast suite, which needs no database                              |
 | `tests/integration/` | tests that run against PostgreSQL                                    |
 | `scripts/`           | `integration.sh` and its database helper, see the contributing guide |

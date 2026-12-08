@@ -45,7 +45,7 @@ class LoggingMetricsSink:
     """Emit each measurement as one structured DEBUG record."""
 
     def __init__(self, logger: logging.Logger | None = None) -> None:
-        self._logger = logger or logging.getLogger("rqueue.metrics")
+        self._logger = logger or logging.getLogger("pgjob.metrics")
 
     def _emit(self, kind: str, name: str, value: float, fields: dict[str, Any]) -> None:
         self._logger.debug(

@@ -1,4 +1,4 @@
-# rqueue manual
+# pgjob manual
 
 Read the first three documents in order. The rest are reference for one subject
 each.

@@ -5,7 +5,7 @@ not stop a process, and it does not touch jobs that are already leased.
 
 ```python
 import asyncpg
-from rqueue import Admin
+from pgjob import Admin
 
 
 async def pause_everything(database_url: str) -> None:
@@ -21,7 +21,7 @@ The pause is a row in `queue_pauses`, and the claim query reads it. The pause
 therefore holds for a replica that never heard of the call, and it survives a
 restart of every worker. A paused queue returns no claimable rows from the
 database. The check is the `NOT EXISTS` predicate in the `claim_candidates`
-statement in [`src/rqueue/storage.py`](../src/rqueue/storage.py).
+statement in [`src/pgjob/storage.py`](../src/pgjob/storage.py).
 
 Resuming takes effect on the next claim. A `NOTIFY` only saves an idle worker
 the rest of its poll interval, as it does for new jobs. Nothing depends on it

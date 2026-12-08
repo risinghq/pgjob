@@ -10,11 +10,11 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
-from rqueue import migrations
-from rqueue.storage import Storage
+from pgjob import migrations
+from pgjob.storage import Storage
 
 if TYPE_CHECKING:
-    from rqueue.connection import ConnectionSource
+    from pgjob.connection import ConnectionSource
 
 __all__ = ["Readiness", "check_readiness"]
 

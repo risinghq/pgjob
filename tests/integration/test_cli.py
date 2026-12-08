@@ -1,4 +1,4 @@
-"""The ``rqueue`` command line, against a real database.
+"""The ``pgjob`` command line, against a real database.
 
 These are synchronous on purpose: ``main`` owns its event loop, exactly as it
 does when an operator runs it.
@@ -12,8 +12,8 @@ import uuid
 import asyncpg
 import pytest
 
-from rqueue import migrations
-from rqueue.cli import main
+from pgjob import migrations
+from pgjob.cli import main
 
 
 def test_migrate_status_and_readiness_round_trip(
@@ -167,7 +167,7 @@ def test_purge_needs_the_queue_written_out(
 def test_a_missing_database_url_is_a_usage_error(
     capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.delenv("RQUEUE_DATABASE_URL", raising=False)
+    monkeypatch.delenv("PGJOB_DATABASE_URL", raising=False)
     assert main(["status"]) == 2
     assert "--database-url" in capsys.readouterr().err
 

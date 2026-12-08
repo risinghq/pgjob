@@ -16,9 +16,9 @@ from typing import cast
 import asyncpg
 import pytest
 
-from rqueue import Job, Queue, TaskContext, Worker, migrations
-from rqueue.database_errors import DATABASE_ERRORS
-from rqueue.models import JobState
+from pgjob import Job, Queue, TaskContext, Worker, migrations
+from pgjob.database_errors import DATABASE_ERRORS
+from pgjob.models import JobState
 
 from .support import eventually, running
 
@@ -190,7 +190,7 @@ async def test_a_worker_started_on_a_schema_that_is_behind_recovers(
 
     The schema is at 0001, which has `jobs` but not `runtime_heartbeats`, so the
     first tick fails with a missing table. That is what a deploy that outruns
-    `rqueue migrate` produces. The worker logs that it cannot reach the database
+    `pgjob migrate` produces. The worker logs that it cannot reach the database
     and stays up, and it claims the first job once the migration lands.
     """
     schema = f"early_{uuid.uuid4().hex[:8]}"
@@ -510,8 +510,8 @@ async def test_a_real_database_restart_delays_work_but_loses_none(
     queue: Queue, pool: asyncpg.Pool
 ) -> None:
     """A postmaster outage only delays work queued on either side of it."""
-    cluster_dir = os.environ.get("RQUEUE_LOCAL_CLUSTER_DIR")
-    port = os.environ.get("RQUEUE_LOCAL_CLUSTER_PORT")
+    cluster_dir = os.environ.get("PGJOB_LOCAL_CLUSTER_DIR")
+    port = os.environ.get("PGJOB_LOCAL_CLUSTER_PORT")
     if not cluster_dir or not port:
         pytest.skip("the integration suite does not own this PostgreSQL cluster")
     cluster = os.path.join(
@@ -592,7 +592,7 @@ async def test_stats_and_heartbeats_survive_a_restart(
     queue: Queue, pool: asyncpg.Pool, state: JobState
 ) -> None:
     """Readiness data is rebuilt by the next tick rather than lost."""
-    from rqueue import check_readiness
+    from pgjob import check_readiness
 
     async def work(payload: object, context: TaskContext) -> None:
         return None

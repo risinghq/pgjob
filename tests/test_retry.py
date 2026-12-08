@@ -9,8 +9,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from rqueue.errors import ConfigurationError, PermanentFailure, ValidationError
-from rqueue.retry import RetryPolicy, RetryPolicyData
+from pgjob.errors import ConfigurationError, PermanentFailure, ValidationError
+from pgjob.retry import RetryPolicy, RetryPolicyData
 
 
 def test_backoff_is_exponential_and_capped() -> None:

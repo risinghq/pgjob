@@ -16,7 +16,7 @@ from datetime import date, datetime, time, timedelta, tzinfo
 from typing import Final
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from rqueue.errors import ValidationError
+from pgjob.errors import ValidationError
 
 __all__ = ["CronExpression", "resolve_timezone"]
 

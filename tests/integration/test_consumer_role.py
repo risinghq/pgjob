@@ -9,7 +9,7 @@ from collections.abc import Sequence
 import asyncpg
 import pytest
 
-from rqueue import (
+from pgjob import (
     Admin,
     PermanentFailure,
     Queue,
@@ -17,8 +17,8 @@ from rqueue import (
     TaskContext,
     Worker,
 )
-from rqueue.models import AttemptOutcome, JobState
-from rqueue.roles import Capability
+from pgjob.models import AttemptOutcome, JobState
+from pgjob.roles import Capability
 
 from .support import eventually, running, scoped_role_pool
 

@@ -15,8 +15,8 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from rqueue.errors import ConfigurationError, PermanentFailure, ValidationError
-from rqueue.limits import validate_max_attempts
+from pgjob.errors import ConfigurationError, PermanentFailure, ValidationError
+from pgjob.limits import validate_max_attempts
 
 __all__ = ["RetryPolicy", "RetryPolicyData"]
 
@@ -90,7 +90,7 @@ class RetryPolicy:
 
         ``max_attempts`` overrides the policy default for a job whose persisted
         attempt budget differs from the task registration.
-        A :class:`~rqueue.errors.PermanentFailure` is never retried regardless
+        A :class:`~pgjob.errors.PermanentFailure` is never retried regardless
         of the exception classes configured -- it is the handler stating that
         this job cannot succeed.
         """

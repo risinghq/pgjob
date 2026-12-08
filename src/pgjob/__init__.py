@@ -1,25 +1,27 @@
-"""rqueue -- a durable PostgreSQL task queue for applications that use asyncpg.
+"""pgjob -- a durable PostgreSQL task queue for applications that use asyncpg.
 
 Its defining feature is transactional enqueueing: an application inserts its own
 rows and enqueues a job through the *same* ``asyncpg.Connection`` and the same
 PostgreSQL transaction, so a rollback takes the job with it.
 
 Importing this package opens no connection and creates no schema. Migrations
-run only from the ``rqueue`` CLI or an explicit call to
-:func:`rqueue.migrations.migrate`.
+run only from the ``pgjob`` CLI or an explicit call to
+:func:`pgjob.migrations.migrate`.
 
 Delivery is **at least once**. A handler may run again after a crash, a lease
 expiry, or an ambiguous network failure, so handlers and their external side
-effects must be idempotent. rqueue does not offer exactly-once execution.
+effects must be idempotent. pgjob does not offer exactly-once execution.
 """
 
 from __future__ import annotations
 
-from rqueue.admin import Admin
-from rqueue.connection import Connection, ConnectionSource
-from rqueue.context import TaskContext
-from rqueue.cron import CronExpression
-from rqueue.errors import (
+from importlib.metadata import version as _distribution_version
+
+from pgjob.admin import Admin
+from pgjob.connection import Connection, ConnectionSource
+from pgjob.context import TaskContext
+from pgjob.cron import CronExpression
+from pgjob.errors import (
     AlreadyEnqueued,
     CancelJob,
     ConfigurationError,
@@ -27,15 +29,15 @@ from rqueue.errors import (
     LeaseLost,
     MigrationError,
     PermanentFailure,
+    PgjobError,
     Retry,
-    RqueueError,
     ScheduleNotFound,
     UnknownTask,
     ValidationError,
 )
-from rqueue.health import Readiness, check_readiness
-from rqueue.metrics import LoggingMetricsSink, MetricsSink, NullMetricsSink
-from rqueue.models import (
+from pgjob.health import Readiness, check_readiness
+from pgjob.metrics import LoggingMetricsSink, MetricsSink, NullMetricsSink
+from pgjob.models import (
     Attempt,
     Job,
     JobRequest,
@@ -45,13 +47,13 @@ from rqueue.models import (
     QueueStats,
     Schedule,
 )
-from rqueue.queue import Queue
-from rqueue.retry import RetryPolicy
-from rqueue.scheduler import Scheduler, ScheduleSpec
-from rqueue.tasks import PayloadDecoder, TaskDeclaration, TaskHandler, TaskRegistration
-from rqueue.worker import Worker
+from pgjob.queue import Queue
+from pgjob.retry import RetryPolicy
+from pgjob.scheduler import Scheduler, ScheduleSpec
+from pgjob.tasks import PayloadDecoder, TaskDeclaration, TaskHandler, TaskRegistration
+from pgjob.worker import Worker
 
-__version__ = "0.2.0"
+__version__ = _distribution_version("pgjob")
 
 __all__ = [
     "Admin",
@@ -74,13 +76,13 @@ __all__ = [
     "NullMetricsSink",
     "PayloadDecoder",
     "PermanentFailure",
+    "PgjobError",
     "Queue",
     "QueuePause",
     "QueueStats",
     "Readiness",
     "Retry",
     "RetryPolicy",
-    "RqueueError",
     "Schedule",
     "ScheduleNotFound",
     "ScheduleSpec",

@@ -26,7 +26,7 @@ took it. See [Delivery](delivery.md#leases).
 ```python
 import uuid
 
-from rqueue import Queue
+from pgjob import Queue
 
 
 async def report_success(queue: Queue, job_id: uuid.UUID, token: uuid.UUID) -> None:

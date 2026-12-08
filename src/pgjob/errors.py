@@ -1,6 +1,6 @@
-"""Exception hierarchy for rqueue.
+"""Exception hierarchy for pgjob.
 
-Two families live here. `RqueueError` and its subclasses report failures of the
+Two families live here. `PgjobError` and its subclasses report failures of the
 queue itself. `Retry`, `PermanentFailure`, and `CancelJob` are control-flow
 signals a task handler raises to choose its own outcome.
 """
@@ -17,27 +17,27 @@ __all__ = [
     "LeaseLost",
     "MigrationError",
     "PermanentFailure",
+    "PgjobError",
     "Retry",
-    "RqueueError",
     "ScheduleNotFound",
     "UnknownTask",
     "ValidationError",
 ]
 
 
-class RqueueError(Exception):
+class PgjobError(Exception):
     """Base class for every error raised by the queue itself."""
 
 
-class ConfigurationError(RqueueError):
+class ConfigurationError(PgjobError):
     """A queue, worker, or scheduler was constructed with invalid settings."""
 
 
-class ValidationError(RqueueError):
+class ValidationError(PgjobError):
     """A caller-supplied value violated a documented bound or shape."""
 
 
-class AlreadyEnqueued(RqueueError):
+class AlreadyEnqueued(PgjobError):
     """An active job already holds the requested dedupe key.
 
     Raised only when the caller asked for ``on_conflict="raise"``; the
@@ -54,19 +54,19 @@ class AlreadyEnqueued(RqueueError):
         self.existing_job_id = existing_job_id
 
 
-class JobNotFound(RqueueError):
+class JobNotFound(PgjobError):
     """No job exists with the requested id."""
 
 
-class ScheduleNotFound(RqueueError):
+class ScheduleNotFound(PgjobError):
     """No periodic schedule exists with the requested name."""
 
 
-class UnknownTask(RqueueError):
+class UnknownTask(PgjobError):
     """A task name has no registered handler on this worker."""
 
 
-class LeaseLost(RqueueError):
+class LeaseLost(PgjobError):
     """The lease token presented for a write is no longer the current one.
 
     This is the fencing rejection: a worker that stalled past its lease expiry
@@ -74,7 +74,7 @@ class LeaseLost(RqueueError):
     """
 
 
-class MigrationError(RqueueError):
+class MigrationError(PgjobError):
     """The migration runner refused to apply or verify a migration."""
 
 

@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 
 import asyncpg
 
-from rqueue import (
+from pgjob import (
     Admin,
     CancelJob,
     PermanentFailure,
@@ -18,8 +18,8 @@ from rqueue import (
     TaskContext,
     Worker,
 )
-from rqueue.limits import MAX_ERROR_MESSAGE_LENGTH
-from rqueue.models import AttemptOutcome, JobState
+from pgjob.limits import MAX_ERROR_MESSAGE_LENGTH
+from pgjob.models import AttemptOutcome, JobState
 
 from .support import eventually, running
 

@@ -15,7 +15,7 @@ import asyncpg
 import pytest
 from asyncpg.pool import PoolConnectionProxy
 
-from rqueue import Admin, Connection, Queue, check_readiness
+from pgjob import Admin, Connection, Queue, check_readiness
 
 
 @pytest.fixture

@@ -10,8 +10,8 @@ from urllib.parse import urlsplit
 
 import asyncpg
 
-from rqueue import Worker
-from rqueue.roles import Capability, provision_role, revoke_role
+from pgjob import Worker
+from pgjob.roles import Capability, provision_role, revoke_role
 from scripts.database import database_target
 
 

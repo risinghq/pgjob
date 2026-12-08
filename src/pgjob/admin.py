@@ -1,6 +1,6 @@
 """Inspection and administration for operators and maintenance jobs.
 
-:class:`~rqueue.context.TaskContext` does not expose these to a handler.
+:class:`~pgjob.context.TaskContext` does not expose these to a handler.
 """
 
 from __future__ import annotations
@@ -10,12 +10,12 @@ from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-from rqueue.limits import validate_priority, validate_queue_target
-from rqueue.models import Attempt, Job, JobState, QueuePause, QueueStats, Schedule
-from rqueue.storage import Storage
+from pgjob.limits import validate_priority, validate_queue_target
+from pgjob.models import Attempt, Job, JobState, QueuePause, QueueStats, Schedule
+from pgjob.storage import Storage
 
 if TYPE_CHECKING:
-    from rqueue.connection import ConnectionSource
+    from pgjob.connection import ConnectionSource
 
 __all__ = ["Admin"]
 
@@ -99,7 +99,7 @@ class Admin:
         """Delete terminal jobs that finished longer ago than ``retention``.
 
         ``queue`` is required, and ``None`` raises
-        :class:`~rqueue.ValidationError`. Naming a live state raises too.
+        :class:`~pgjob.ValidationError`. Naming a live state raises too.
         """
         cutoff = (now or datetime.now(UTC)) - retention
         state_values = (

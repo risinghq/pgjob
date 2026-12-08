@@ -6,7 +6,7 @@ import asyncio
 import threading
 import time
 
-from rqueue.executor import bounded_default_executor
+from pgjob.executor import bounded_default_executor
 
 
 class Peak:
@@ -43,9 +43,9 @@ async def test_the_previous_default_executor_is_restored() -> None:
 
 
 async def test_threads_carry_the_configured_name_prefix() -> None:
-    with bounded_default_executor(1, thread_name_prefix="rqueue-test"):
+    with bounded_default_executor(1, thread_name_prefix="pgjob-test"):
         name = await asyncio.to_thread(lambda: threading.current_thread().name)
-    assert name.startswith("rqueue-test")
+    assert name.startswith("pgjob-test")
 
 
 async def test_exit_does_not_wait_for_a_running_thread() -> None:

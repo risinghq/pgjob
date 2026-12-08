@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 import asyncpg
 import pytest
 
-from rqueue import (
+from pgjob import (
     Admin,
     Connection,
     MigrationError,
@@ -28,11 +28,11 @@ from rqueue import (
     check_readiness,
     migrations,
 )
-from rqueue.errors import ConfigurationError, ValidationError
-from rqueue.limits import MAX_PURGE_LIMIT, MAX_QUEUE_NAME_LENGTH, QUEUE_WILDCARD
-from rqueue.models import JobState
-from rqueue.roles import Capability, grant_queues, provision_role, revoke_role
-from rqueue.storage import JobInsert, Storage
+from pgjob.errors import ConfigurationError, ValidationError
+from pgjob.limits import MAX_PURGE_LIMIT, MAX_QUEUE_NAME_LENGTH, QUEUE_WILDCARD
+from pgjob.models import JobState
+from pgjob.roles import Capability, grant_queues, provision_role, revoke_role
+from pgjob.storage import JobInsert, Storage
 from scripts.database import database_target
 
 from .support import eventually, running, scoped_role_pool
@@ -274,7 +274,7 @@ async def test_a_failing_migration_leaves_no_partial_schema(
 
     # A migration that fails is a migration error, whatever PostgreSQL raised
     # underneath: the CLI's one job at that point is to print something the
-    # operator can act on, and it only formats rqueue's own errors.
+    # operator can act on, and it only formats pgjob's own errors.
     with pytest.raises(MigrationError) as failure:
         await migrations.migrate(connection, schema=schema)
     assert "0001_core" in str(failure.value)
@@ -729,7 +729,7 @@ async def test_a_produce_only_role_can_enqueue(admin_dsn: str, queue_name: str) 
     """PRODUCE alone has to be enough to enqueue, both insert paths.
 
     Every enqueue is an ``INSERT ... ON CONFLICT ... DO UPDATE SET updated_at``
-    (see :meth:`rqueue.storage.Storage.insert_job`), and PostgreSQL demands
+    (see :meth:`pgjob.storage.Storage.insert_job`), and PostgreSQL demands
     UPDATE privilege on ``updated_at`` for that statement even when no conflict
     fires. Existing role coverage provisions produce *and* consume, which hides
     the case this test exists for.
@@ -2949,7 +2949,7 @@ async def test_a_scheduler_without_delete_ticks_instead_of_looping(
             # Now there is something to retract, and it cannot be.
             scheduler.schedules = tuple(specs(kept))
             await scheduler.sync()
-            with caplog.at_level(logging.WARNING, logger="rqueue.scheduler"):
+            with caplog.at_level(logging.WARNING, logger="pgjob.scheduler"):
                 for offset in (2, 4, 6):
                     await scheduler.tick(now=fire_at + timedelta(minutes=offset))
 
@@ -3500,7 +3500,7 @@ async def test_a_purge_only_role_can_purge_through_admin(
             )
         assert await admin.purge(queue="*", retention=timedelta(days=1)) == 2
 
-        # A typed error, not the driver's: the CLI only formats rqueue's own,
+        # A typed error, not the driver's: the CLI only formats pgjob's own,
         # and "you are not granted that queue" is a configuration answer.
         with pytest.raises(ConfigurationError):
             await admin.purge(queue=other_queue, retention=timedelta(days=1))
@@ -3732,7 +3732,7 @@ async def test_a_naive_purge_cutoff_is_refused_rather_than_guessed(
     instant: naive is refused, not assumed to be UTC, because guessing moves
     the boundary by the caller's own offset and deletes rows they did not name.
     Without the check the comparison itself raises `TypeError`, which is not an
-    `RqueueError` and so leaves the CLI as a traceback.
+    `PgjobError` and so leaves the CLI as a traceback.
     """
     admin = Admin(pool)
     naive = datetime(2026, 9, 1)

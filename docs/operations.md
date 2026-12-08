@@ -3,16 +3,16 @@
 ## The command line
 
 ```console
-$ rqueue status                     # applied and pending migrations, as JSON
-$ rqueue readiness --queue compute  # connectivity, schema, worker, scheduler
-$ rqueue purge --queue '*' --retention-days 30  # delete old terminal jobs
-$ rqueue grant-role --role api --capability produce --queue compute
+$ pgjob status                     # applied and pending migrations, as JSON
+$ pgjob readiness --queue compute  # connectivity, schema, worker, scheduler
+$ pgjob purge --queue '*' --retention-days 30  # delete old terminal jobs
+$ pgjob grant-role --role api --capability produce --queue compute
 ```
 
 Every command takes the global options `--database-url` (or
-`RQUEUE_DATABASE_URL`), `--schema` (or `RQUEUE_SCHEMA`, default `task_queue`),
+`PGJOB_DATABASE_URL`), `--schema` (or `PGJOB_SCHEMA`, default `task_queue`),
 and `-v` for debug logging. Pass them before the command name:
-`rqueue --database-url "$DATABASE_URL" status`.
+`pgjob --database-url "$DATABASE_URL" status`.
 
 | Command      | Options                                                                                                    | Exit status                   |
 | ------------ | ---------------------------------------------------------------------------------------------------------- | ----------------------------- |
@@ -20,7 +20,7 @@ and `-v` for debug logging. Pass them before the command name:
 | `status`     | none                                                                                                       | 1 when migrations are pending |
 | `readiness`  | `--queue`, `--require-scheduler`, `--no-require-worker`                                                    | 1 when not ready              |
 | `purge`      | `--queue` (required, `*` for every queue), `--retention-days` (required), `--limit` (default 10000)        | 0, or 1 on an error           |
-| `grant-role` | `--role`, `--capability` (repeat), `--queue` (repeat, default `*`), `--password` or `RQUEUE_ROLE_PASSWORD` | 0, or 1 on an error           |
+| `grant-role` | `--role`, `--capability` (repeat), `--queue` (repeat, default `*`), `--password` or `PGJOB_ROLE_PASSWORD` | 0, or 1 on an error           |
 
 `--capability` takes `produce`, `consume`, `schedule`, `inspect`, or `purge`.
 Without a database URL the command exits with status 2. See
@@ -59,26 +59,26 @@ database outage from a schema that is behind or a queue nobody consumes.
 A worker counts as live when it wrote a heartbeat in the last 60 seconds
 (`worker_staleness`). A scheduler counts for 300 seconds
 (`scheduler_staleness`). A worker is required by default and a scheduler is not.
-`rqueue readiness` prints the report as JSON and exits 1 when `ready` is false.
+`pgjob readiness` prints the report as JSON and exits 1 when `ready` is false.
 
 ## Metrics
 
 Pass a `MetricsSink` to `Worker` or `Scheduler`. It has `counter`, `gauge`, and
-`timing` methods, and rqueue assumes no vendor. `LoggingMetricsSink` writes each
+`timing` methods, and pgjob assumes no vendor. `LoggingMetricsSink` writes each
 call as a structured log record. The default sink drops everything.
 
 | Series                                                      | Kind    | Meaning                                 |
 | ----------------------------------------------------------- | ------- | --------------------------------------- |
-| `rqueue.queue.depth`                                        | gauge   | jobs pending or leased                  |
-| `rqueue.queue.ready`                                        | gauge   | jobs eligible now                       |
-| `rqueue.queue.oldest_ready_age`                             | gauge   | seconds                                 |
-| `rqueue.claim.latency`                                      | timing  | seconds for one claim round trip        |
-| `rqueue.claim.jobs`                                         | counter | jobs leased                             |
-| `rqueue.handler.duration`                                   | timing  | seconds of handler code                 |
-| `rqueue.job.succeeded`, `.retried`, `.failed`, `.cancelled` | counter | job outcomes                            |
-| `rqueue.lease.expired`                                      | counter | leases recovered                        |
-| `rqueue.wakeup`                                             | counter | tagged `source=notify` or `source=poll` |
-| `rqueue.schedule.fired`                                     | counter | occurrences fired                       |
+| `pgjob.queue.depth`                                        | gauge   | jobs pending or leased                  |
+| `pgjob.queue.ready`                                        | gauge   | jobs eligible now                       |
+| `pgjob.queue.oldest_ready_age`                             | gauge   | seconds                                 |
+| `pgjob.claim.latency`                                      | timing  | seconds for one claim round trip        |
+| `pgjob.claim.jobs`                                         | counter | jobs leased                             |
+| `pgjob.handler.duration`                                   | timing  | seconds of handler code                 |
+| `pgjob.job.succeeded`, `.retried`, `.failed`, `.cancelled` | counter | job outcomes                            |
+| `pgjob.lease.expired`                                      | counter | leases recovered                        |
+| `pgjob.wakeup`                                             | counter | tagged `source=notify` or `source=poll` |
+| `pgjob.schedule.fired`                                     | counter | occurrences fired                       |
 
 ## Roles and retention
 

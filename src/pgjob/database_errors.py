@@ -7,7 +7,7 @@ the cause behind a log line that says the database is unreachable.
 
 Every other error stays retryable, including a missing table or column (42P01,
 42703). A worker that starts on a schema that is behind sees those, and it
-recovers once ``rqueue migrate`` has run.
+recovers once ``pgjob migrate`` has run.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from typing import Final
 
 import asyncpg
 
-from rqueue.errors import ConfigurationError
+from pgjob.errors import ConfigurationError
 
 __all__ = ["DATABASE_ERRORS", "is_permanent", "raise_if_permanent"]
 
@@ -41,13 +41,13 @@ def is_permanent(exc: BaseException) -> bool:
 
 
 def raise_if_permanent(exc: BaseException) -> None:
-    """Raise a :class:`~rqueue.ConfigurationError` for a refused privilege.
+    """Raise a :class:`~pgjob.ConfigurationError` for a refused privilege.
 
-    The error names the remedy and has the same type :meth:`rqueue.Admin.purge`
+    The error names the remedy and has the same type :meth:`pgjob.Admin.purge`
     raises for a refused role. Any other error returns, so the caller retries.
     """
     if is_permanent(exc):
         raise ConfigurationError(
-            f"the database role lacks a privilege rqueue needs: {exc}. "
+            f"the database role lacks a privilege pgjob needs: {exc}. "
             "Run provision_role again for this role, or grant the privilege."
         ) from exc

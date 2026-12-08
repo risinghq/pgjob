@@ -12,7 +12,7 @@ if [ -z "$command" ] || [ -z "$data_dir" ]; then
     echo "usage: $0 start|url|stop <data_dir> [port]" >&2
     exit 2
 fi
-port_file="$data_dir/rqueue.port"
+port_file="$data_dir/pgjob.port"
 
 pg() { mise x postgres -- "$@"; }
 
@@ -23,7 +23,7 @@ s.bind(("127.0.0.1", 0))
 print(s.getsockname()[1])'
 }
 
-url() { echo "postgresql://rqueue@127.0.0.1:$(cat "$port_file")/rqueue"; }
+url() { echo "postgresql://pgjob@127.0.0.1:$(cat "$port_file")/pgjob"; }
 
 start_on() {
     pg pg_ctl -D "$data_dir" -l "$data_dir/server.log" -w start \
@@ -36,7 +36,7 @@ case "$command" in
         requested="${3:-}"
         if [ ! -f "$data_dir/PG_VERSION" ]; then
             mkdir -p "$data_dir"
-            pg initdb -D "$data_dir" -U rqueue \
+            pg initdb -D "$data_dir" -U pgjob \
                 --auth-host=trust --auth-local=trust --no-instructions >/dev/null
         fi
         if pg pg_ctl -D "$data_dir" status >/dev/null 2>&1; then
@@ -55,12 +55,12 @@ case "$command" in
                 fi
                 port="$(free_port)"
             done
-            pg pg_isready -h 127.0.0.1 -p "$(cat "$port_file")" -U rqueue -q
+            pg pg_isready -h 127.0.0.1 -p "$(cat "$port_file")" -U pgjob -q
         fi
         port="$(cat "$port_file")"
-        if ! pg psql -h 127.0.0.1 -p "$port" -U rqueue -d rqueue -qAtc "SELECT 1" \
+        if ! pg psql -h 127.0.0.1 -p "$port" -U pgjob -d pgjob -qAtc "SELECT 1" \
             >/dev/null 2>&1; then
-            pg createdb -h 127.0.0.1 -p "$port" -U rqueue rqueue
+            pg createdb -h 127.0.0.1 -p "$port" -U pgjob pgjob
         fi
         url
         ;;

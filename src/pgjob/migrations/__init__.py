@@ -1,6 +1,6 @@
 """Forward-only migration runner.
 
-Nothing runs implicitly. The entry points are ``rqueue migrate`` and
+Nothing runs implicitly. The entry points are ``pgjob migrate`` and
 :func:`migrate`.
 """
 
@@ -15,9 +15,9 @@ from typing import Final
 
 import asyncpg
 
-from rqueue.connection import Connection
-from rqueue.errors import MigrationError
-from rqueue.limits import validate_identifier
+from pgjob.connection import Connection
+from pgjob.errors import MigrationError
+from pgjob.limits import validate_identifier
 
 __all__ = [
     "Migration",
@@ -29,7 +29,7 @@ __all__ = [
 ]
 
 _FILENAME_RE: Final = re.compile(r"^(\d{4})_([a-z0-9_]+)\.sql$")
-_NO_TRANSACTION_MARKER: Final = "-- rqueue:no-transaction"
+_NO_TRANSACTION_MARKER: Final = "-- pgjob:no-transaction"
 
 #: `pg_advisory_lock` namespace, mixed with the schema name so that only
 #: migrators of the same schema serialize.
@@ -53,7 +53,7 @@ class Migration:
         is transactional. The escape hatch exists for the statements that
         cannot be (``CREATE INDEX CONCURRENTLY``, ``ALTER TYPE ... ADD VALUE``
         on older servers); such a file declares itself with a
-        ``-- rqueue:no-transaction`` marker on its first line.
+        ``-- pgjob:no-transaction`` marker on its first line.
         """
         return not self.sql.lstrip().startswith(_NO_TRANSACTION_MARKER)
 
@@ -163,7 +163,7 @@ def _verify_forward_only(
         if migration is None:
             raise MigrationError(
                 f"the database has migration {version:04d}_{name} applied, but this "
-                "rqueue version does not ship it; migrations are forward-only, so "
+                "pgjob version does not ship it; migrations are forward-only, so "
                 "downgrading the package below the applied schema is not supported"
             )
         if migration.checksum != checksum:

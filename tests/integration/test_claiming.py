@@ -9,8 +9,8 @@ from datetime import UTC, datetime, timedelta
 import asyncpg
 import pytest
 
-from rqueue import Queue, TaskContext, UnknownTask, Worker
-from rqueue.models import JobState
+from pgjob import Queue, TaskContext, UnknownTask, Worker
+from pgjob.models import JobState
 
 from .support import eventually, running
 

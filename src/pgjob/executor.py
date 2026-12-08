@@ -19,7 +19,7 @@ __all__ = ["bounded_default_executor"]
 def bounded_default_executor(
     max_workers: int,
     *,
-    thread_name_prefix: str = "rqueue",
+    thread_name_prefix: str = "pgjob",
 ) -> Iterator[ThreadPoolExecutor]:
     """Install a bounded default executor for the running loop, then restore.
 

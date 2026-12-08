@@ -1,4 +1,4 @@
-"""The asyncpg types rqueue accepts.
+"""The asyncpg types pgjob accepts.
 
 A connection borrowed from a pool is a `PoolConnectionProxy`, not an
 `asyncpg.Connection`, so every call that takes a connection accepts both.

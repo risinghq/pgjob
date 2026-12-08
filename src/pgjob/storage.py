@@ -17,15 +17,15 @@ from typing import Any, Final
 
 import asyncpg
 
-from rqueue.connection import Connection
-from rqueue.errors import (
+from pgjob.connection import Connection
+from pgjob.errors import (
     ConfigurationError,
     JobNotFound,
     LeaseLost,
     ScheduleNotFound,
     ValidationError,
 )
-from rqueue.limits import (
+from pgjob.limits import (
     MAX_ERROR_MESSAGE_LENGTH,
     QUEUE_WILDCARD,
     truncate,
@@ -33,7 +33,7 @@ from rqueue.limits import (
     validate_purge_limit,
     validate_queue_target,
 )
-from rqueue.models import (
+from pgjob.models import (
     ACTIVE_STATES,
     TERMINAL_STATES,
     Attempt,
@@ -44,7 +44,7 @@ from rqueue.models import (
     QueueStats,
     Schedule,
 )
-from rqueue.retry import RetryPolicyData
+from pgjob.retry import RetryPolicyData
 
 __all__ = ["JobInsert", "Storage"]
 
@@ -93,9 +93,13 @@ _SCHEDULE_FIELDS: Final = (
     "updated_at",
 )
 
-#: ``pg_notify`` channels are identifiers, capped at 63 bytes. The channel is
-#: ``rqueue_<schema>``, so the schema has a tighter cap than PostgreSQL's own.
-_MAX_SCHEMA_LENGTH_FOR_CHANNEL: Final = 63 - len("rqueue_")
+#: The wake triggers of applied migrations notify ``rqueue_<schema>``, the
+#: package's former name. A migration is checksummed, so the prefix stays.
+_NOTIFY_CHANNEL_PREFIX: Final = "rqueue_"
+
+#: ``pg_notify`` channels are identifiers, capped at 63 bytes, so the schema has
+#: a tighter cap than PostgreSQL's own.
+_MAX_SCHEMA_LENGTH_FOR_CHANNEL: Final = 63 - len(_NOTIFY_CHANNEL_PREFIX)
 
 
 def _columns(fields: Sequence[str], prefix: str = "") -> str:
@@ -121,7 +125,7 @@ def _invalid_policy_message(value: Any) -> str:
 class JobInsert:
     """A fully validated job row, ready to be written.
 
-    Validation happens in :mod:`rqueue.queue` before any statement is sent, so
+    Validation happens in :mod:`pgjob.queue` before any statement is sent, so
     that ``enqueue_many`` can check an entire batch before writing a row.
     """
 
@@ -148,10 +152,11 @@ class Storage:
         if len(schema) > _MAX_SCHEMA_LENGTH_FOR_CHANNEL:
             raise ValidationError(
                 f"schema must be at most {_MAX_SCHEMA_LENGTH_FOR_CHANNEL} characters "
-                "so the rqueue_<schema> NOTIFY channel fits in an identifier"
+                f"so the {_NOTIFY_CHANNEL_PREFIX}<schema> NOTIFY channel fits in "
+                "an identifier"
             )
         self.schema = schema
-        self.notify_channel = f"rqueue_{schema}"
+        self.notify_channel = f"{_NOTIFY_CHANNEL_PREFIX}{schema}"
         self._sql = _Statements(schema)
 
     async def insert_job(
@@ -851,7 +856,7 @@ async def _validate_purge_cutoff(
 
 
 class _Statements:
-    """Every statement rqueue issues, built once per schema."""
+    """Every statement pgjob issues, built once per schema."""
 
     def __init__(self, schema: str) -> None:
         jobs = f"{schema}.jobs"

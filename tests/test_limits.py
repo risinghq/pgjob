@@ -6,8 +6,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from rqueue.errors import ValidationError
-from rqueue.limits import (
+from pgjob.errors import ValidationError
+from pgjob.limits import (
     MAX_ERROR_MESSAGE_LENGTH,
     MAX_METADATA_BYTES,
     MAX_PAYLOAD_BYTES,

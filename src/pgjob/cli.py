@@ -1,7 +1,7 @@
-"""``rqueue`` command line: migrations and operational maintenance.
+"""``pgjob`` command line: migrations and operational maintenance.
 
 Migrations run only from here (or from an explicit call to
-:func:`rqueue.migrations.migrate`). Importing rqueue, constructing a Queue, or
+:func:`pgjob.migrations.migrate`). Importing pgjob, constructing a Queue, or
 starting a Worker never touches DDL.
 """
 
@@ -18,20 +18,20 @@ from datetime import timedelta
 
 import asyncpg
 
-from rqueue import migrations
-from rqueue.admin import Admin
-from rqueue.connection import Connection
-from rqueue.errors import RqueueError
-from rqueue.health import check_readiness
-from rqueue.roles import Capability, provision_role
+from pgjob import migrations
+from pgjob.admin import Admin
+from pgjob.connection import Connection
+from pgjob.errors import PgjobError
+from pgjob.health import check_readiness
+from pgjob.roles import Capability, provision_role
 
 __all__ = ["main"]
 
-_ENV_URL = "RQUEUE_DATABASE_URL"
+_ENV_URL = "PGJOB_DATABASE_URL"
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="rqueue", description=__doc__)
+    parser = argparse.ArgumentParser(prog="pgjob", description=__doc__)
     parser.add_argument(
         "--database-url",
         default=os.environ.get(_ENV_URL),
@@ -39,7 +39,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--schema",
-        default=os.environ.get("RQUEUE_SCHEMA", "task_queue"),
+        default=os.environ.get("PGJOB_SCHEMA", "task_queue"),
         help="schema holding the queue tables (default: task_queue)",
     )
     parser.add_argument("-v", "--verbose", action="store_true")
@@ -93,7 +93,7 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         help="queue this role may reach; repeatable, defaults to '*'",
     )
-    grant.add_argument("--password", default=os.environ.get("RQUEUE_ROLE_PASSWORD"))
+    grant.add_argument("--password", default=os.environ.get("PGJOB_ROLE_PASSWORD"))
 
     return parser
 
@@ -216,7 +216,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     try:
         return asyncio.run(_run(args))
-    except RqueueError as exc:
+    except PgjobError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 

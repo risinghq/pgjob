@@ -9,7 +9,7 @@ from datetime import datetime
 
 import pytest
 
-from rqueue import (
+from pgjob import (
     LoggingMetricsSink,
     NullMetricsSink,
     Queue,
@@ -17,9 +17,9 @@ from rqueue import (
     ScheduleSpec,
     Worker,
 )
-from rqueue.errors import ConfigurationError, ValidationError
-from rqueue.models import Job, JobState, QueueStats
-from rqueue.storage import Storage
+from pgjob.errors import ConfigurationError, ValidationError
+from pgjob.models import Job, JobState, QueueStats
+from pgjob.storage import Storage
 
 
 async def handler(payload: object, context: object) -> None:
@@ -123,16 +123,16 @@ def test_schedule_specs_are_validated_on_construction() -> None:
 def test_the_metrics_sinks_accept_every_metric_kind(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    NullMetricsSink().counter("rqueue.job.succeeded", 1, queue="q")
-    with caplog.at_level(logging.DEBUG, logger="rqueue.metrics"):
+    NullMetricsSink().counter("pgjob.job.succeeded", 1, queue="q")
+    with caplog.at_level(logging.DEBUG, logger="pgjob.metrics"):
         sink = LoggingMetricsSink()
-        sink.counter("rqueue.job.succeeded", 2, queue="q")
-        sink.gauge("rqueue.queue.depth", 7.0, queue="q")
-        sink.timing("rqueue.handler.duration", 0.25, task="t")
+        sink.counter("pgjob.job.succeeded", 2, queue="q")
+        sink.gauge("pgjob.queue.depth", 7.0, queue="q")
+        sink.timing("pgjob.handler.duration", 0.25, task="t")
     assert [record.metric for record in caplog.records] == [  # type: ignore[attr-defined]
-        "rqueue.job.succeeded",
-        "rqueue.queue.depth",
-        "rqueue.handler.duration",
+        "pgjob.job.succeeded",
+        "pgjob.queue.depth",
+        "pgjob.handler.duration",
     ]
 
 
@@ -176,6 +176,7 @@ def test_readiness_separates_its_failure_modes() -> None:
 def test_schema_is_short_enough_for_the_notify_channel() -> None:
     with pytest.raises(ValidationError, match="NOTIFY channel"):
         Storage("s" * 60)
+    # Applied wake triggers notify this channel, so it keeps the former name.
     assert Storage("s" * 56).notify_channel == "rqueue_" + "s" * 56
 
 
@@ -189,7 +190,7 @@ def test_a_worker_needs_at_least_one_registered_task(offline_queue: Queue) -> No
 
 def test_purge_limit_is_bounded_before_a_statement_is_sent() -> None:
     """The routine enforces this bound too; this makes it a typed error."""
-    from rqueue.limits import MAX_PURGE_LIMIT, validate_purge_limit
+    from pgjob.limits import MAX_PURGE_LIMIT, validate_purge_limit
 
     assert validate_purge_limit(1) == 1
     assert validate_purge_limit(MAX_PURGE_LIMIT) == MAX_PURGE_LIMIT
@@ -201,7 +202,7 @@ def test_purge_limit_is_bounded_before_a_statement_is_sent() -> None:
 def test_purge_states_are_checked_before_any_statement() -> None:
     """The routine is the boundary, but a fan-out over zero queues never
     reaches it -- so an invalid state must not come back as 0."""
-    from rqueue.storage import _validate_purge_states
+    from pgjob.storage import _validate_purge_states
 
     assert _validate_purge_states(["succeeded", "cancelled"]) == [
         "succeeded",

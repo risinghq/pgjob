@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Without RQUEUE_DATABASE_URL, each run owns a temporary PostgreSQL cluster on
+# Without PGJOB_DATABASE_URL, each run owns a temporary PostgreSQL cluster on
 # its own port and removes it on exit. CI supplies a shared service container
-# through RQUEUE_DATABASE_URL instead. The tests borrow a database there and
+# through PGJOB_DATABASE_URL instead. The tests borrow a database there and
 # do not manage that server's lifecycle.
 cluster="$(dirname "$0")/cluster.sh"
-base_url="${RQUEUE_DATABASE_URL:-}"
+base_url="${PGJOB_DATABASE_URL:-}"
 cluster_dir=""
-database_name="rqueue_integration_$(date +%s)_$$"
+database_name="pgjob_integration_$(date +%s)_$$"
 app_role="${database_name}_role"
-app_password="rqueue-integration-test-password"
+app_password="pgjob-integration-test-password"
 
 # Arguments are passed through to pytest.
 pytest_args=()
@@ -36,10 +36,10 @@ cleanup() {
 trap cleanup EXIT
 
 if [ -z "$base_url" ]; then
-    cluster_dir="$(mktemp -d "${TMPDIR:-/tmp}/rqueue-integration.XXXXXX")"
+    cluster_dir="$(mktemp -d "${TMPDIR:-/tmp}/pgjob-integration.XXXXXX")"
     base_url="$(bash "$cluster" start "$cluster_dir")"
-    RQUEUE_LOCAL_CLUSTER_PORT="$(cat "$cluster_dir/rqueue.port")"
-    export RQUEUE_LOCAL_CLUSTER_DIR="$cluster_dir" RQUEUE_LOCAL_CLUSTER_PORT
+    PGJOB_LOCAL_CLUSTER_PORT="$(cat "$cluster_dir/pgjob.port")"
+    export PGJOB_LOCAL_CLUSTER_DIR="$cluster_dir" PGJOB_LOCAL_CLUSTER_PORT
 fi
 
 admin_url="$(
@@ -56,16 +56,16 @@ app_url="$(
 )"
 
 # Migrations run as the database owner. The app role is limited to one queue.
-uv run rqueue --database-url "$admin_url" migrate
+uv run pgjob --database-url "$admin_url" migrate
 
-RQUEUE_ROLE_PASSWORD="$app_password" \
-uv run rqueue --database-url "$admin_url" grant-role \
+PGJOB_ROLE_PASSWORD="$app_password" \
+uv run pgjob --database-url "$admin_url" grant-role \
     --role "$app_role" \
     --capability produce \
     --capability consume \
     --queue scoped
 
-RQUEUE_ADMIN_DATABASE_URL="$admin_url" \
-RQUEUE_APP_DATABASE_URL="$app_url" \
-RQUEUE_APP_ROLE="$app_role" \
+PGJOB_ADMIN_DATABASE_URL="$admin_url" \
+PGJOB_APP_DATABASE_URL="$app_url" \
+PGJOB_APP_ROLE="$app_role" \
     uv run pytest -m integration "${pytest_args[@]}"

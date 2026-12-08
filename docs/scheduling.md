@@ -3,7 +3,7 @@
 A `Scheduler` creates jobs for cron schedules.
 
 ```python
-from rqueue import Queue, ScheduleSpec, Scheduler
+from pgjob import Queue, ScheduleSpec, Scheduler
 
 
 async def run_scheduler(queue: Queue) -> None:
@@ -38,7 +38,7 @@ in one transaction. Several scheduler replicas are safe: they collide on that
 unique key, and exactly one wins. A scheduler that dies mid-tick leaves nothing
 behind, so the next tick retries the same occurrence. There is no leader
 election. The occurrence table records what fired and when. The transaction is
-`fire_occurrence` in [`src/rqueue/storage.py`](../src/rqueue/storage.py).
+`fire_occurrence` in [`src/pgjob/storage.py`](../src/pgjob/storage.py).
 
 After an outage, `catchup` (default 1) bounds how many missed occurrences one
 tick fires. A new schedule never fires for occurrences that predate it.
@@ -48,7 +48,7 @@ tick fires. A new schedule never fires for occurrences that predate it.
 `Admin` lists and changes schedules:
 
 ```python
-from rqueue import Admin
+from pgjob import Admin
 
 
 async def manage_schedules(pool) -> None:

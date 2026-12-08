@@ -45,7 +45,7 @@ does not retry together. `PermanentFailure` is never retried.
 it is enqueued. `retry_on` and `retry_if` stay in the worker's registration. See
 [Declare a task without its handler](tasks.md#declare-a-task-without-its-handler).
 
-rqueue stores error detail in PostgreSQL truncated to 4096 characters for the
+pgjob stores error detail in PostgreSQL truncated to 4096 characters for the
 message and 256 for the type. Full tracebacks belong in the worker's log.
 
 ## Timeouts
