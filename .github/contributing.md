@@ -31,8 +31,8 @@ $ mise run build             # build, then install the wheel in a fresh venv
 $ mise run check             # lint, test and build
 ```
 
-CI runs the same checks. The fast suite runs on Python 3.13 and 3.14. The
-integration suite runs against PostgreSQL 18.
+CI runs the same checks. The fast suite runs on Python 3.13, 3.14 and 3.15. The
+integration suite runs against PostgreSQL 19.
 
 Other database tasks:
 
