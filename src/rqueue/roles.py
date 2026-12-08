@@ -20,7 +20,7 @@ from rqueue.errors import ValidationError
 from rqueue.limits import validate_identifier
 
 if TYPE_CHECKING:
-    import asyncpg
+    from rqueue.connection import Connection
 
 __all__ = ["Capability", "grant_queues", "provision_role", "revoke_role"]
 
@@ -159,9 +159,7 @@ def _resolve_privileges(grants: Iterable[str]) -> list[str]:
     return resolved
 
 
-async def _ddl(
-    connection: asyncpg.Connection, template: str, *args: str | None
-) -> None:
+async def _ddl(connection: Connection, template: str, *args: str | None) -> None:
     """Build one DDL statement with PostgreSQL's own quoting, then run it."""
     placeholders = ", ".join(f"${index + 2}::text" for index in range(len(args)))
     statement = await connection.fetchval(
@@ -170,7 +168,7 @@ async def _ddl(
     await connection.execute(statement)
 
 
-async def _revoke_memberships(connection: asyncpg.Connection, role: str) -> None:
+async def _revoke_memberships(connection: Connection, role: str) -> None:
     """Take back every membership an existing role holds.
 
     ``provision_role`` grants none, so each one is drift.
@@ -206,7 +204,7 @@ async def _revoke_memberships(connection: asyncpg.Connection, role: str) -> None
         await _ddl(connection, "REVOKE %I FROM %I", granted, role)
 
 
-async def _tracks_multiple_grantors(connection: asyncpg.Connection) -> bool:
+async def _tracks_multiple_grantors(connection: Connection) -> bool:
     """Whether this server records more than one grantor per membership.
 
     That is PostgreSQL 16, the release that accepts ``GRANTED BY`` on REVOKE.
@@ -225,7 +223,7 @@ def _all_attribute_clauses() -> str:
     return "".join(f" {clause}" for _, clause in _ELEVATED_ATTRIBUTES)
 
 
-async def _elevated_attribute_clauses(connection: asyncpg.Connection, role: str) -> str:
+async def _elevated_attribute_clauses(connection: Connection, role: str) -> str:
     """Only the ``NO...`` clauses an existing role actually needs.
 
     Clearing an attribute requires holding it, even when the target role lacks
@@ -246,7 +244,7 @@ async def _elevated_attribute_clauses(connection: asyncpg.Connection, role: str)
 
 
 async def _reject_owned_objects(
-    connection: asyncpg.Connection, role: str, *, schema: str, database: str
+    connection: Connection, role: str, *, schema: str, database: str
 ) -> None:
     """Refuse to provision a role that owns anything in the schema.
 
@@ -322,7 +320,7 @@ async def _reject_owned_objects(
 
 
 async def provision_role(
-    connection: asyncpg.Connection,
+    connection: Connection,
     *,
     role: str,
     capabilities: Sequence[Capability | str],
@@ -444,7 +442,7 @@ async def provision_role(
 
 
 async def _set_runtime_kinds(
-    connection: asyncpg.Connection,
+    connection: Connection,
     *,
     role: str,
     schema: str,
@@ -471,7 +469,7 @@ async def _set_runtime_kinds(
 
 
 async def grant_queues(
-    connection: asyncpg.Connection,
+    connection: Connection,
     *,
     role: str,
     schema: str = "task_queue",
@@ -495,7 +493,7 @@ async def grant_queues(
 
 
 async def revoke_role(
-    connection: asyncpg.Connection,
+    connection: Connection,
     *,
     role: str,
     schema: str = "task_queue",

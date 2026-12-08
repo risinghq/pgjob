@@ -15,6 +15,7 @@ from typing import Final
 
 import asyncpg
 
+from rqueue.connection import Connection
 from rqueue.errors import MigrationError
 from rqueue.limits import validate_identifier
 
@@ -106,7 +107,7 @@ def _advisory_lock_key(schema: str) -> int:
     return mixed - (1 << 64) if mixed >= (1 << 63) else mixed
 
 
-async def _bootstrap(connection: asyncpg.Connection, schema: str) -> None:
+async def _bootstrap(connection: Connection, schema: str) -> None:
     """Create the schema and the ledger, the only DDL outside a migration file."""
     await connection.execute(f"CREATE SCHEMA IF NOT EXISTS {schema}")
     await connection.execute(
@@ -121,16 +122,14 @@ async def _bootstrap(connection: asyncpg.Connection, schema: str) -> None:
     )
 
 
-async def _applied(
-    connection: asyncpg.Connection, schema: str
-) -> dict[int, tuple[str, str]]:
+async def _applied(connection: Connection, schema: str) -> dict[int, tuple[str, str]]:
     rows = await connection.fetch(
         f"SELECT version, name, checksum FROM {schema}.schema_migrations"
     )
     return {row["version"]: (row["name"], row["checksum"]) for row in rows}
 
 
-async def status(connection: asyncpg.Connection, *, schema: str) -> MigrationStatus:
+async def status(connection: Connection, *, schema: str) -> MigrationStatus:
     """Report applied and pending migrations without changing anything."""
     schema = validate_identifier(schema, kind="schema")
     migrations = load_migrations()
@@ -150,7 +149,7 @@ async def status(connection: asyncpg.Connection, *, schema: str) -> MigrationSta
     )
 
 
-async def current_version(connection: asyncpg.Connection, *, schema: str) -> int:
+async def current_version(connection: Connection, *, schema: str) -> int:
     """The highest applied migration version, or 0 for an untouched schema."""
     return (await status(connection, schema=schema)).current_version
 
@@ -188,7 +187,7 @@ def _failure(migration: Migration, exc: asyncpg.PostgresError) -> str:
 
 
 async def migrate(
-    connection: asyncpg.Connection,
+    connection: Connection,
     *,
     schema: str = "task_queue",
     target: int | None = None,

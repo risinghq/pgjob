@@ -24,6 +24,8 @@ from rqueue.storage import JobInsert
 if TYPE_CHECKING:
     import asyncpg
 
+    from rqueue.connection import Connection
+
 __all__ = ["RecordedEnqueue", "RecordingQueue"]
 
 
@@ -198,7 +200,7 @@ class RecordingQueue(Queue):
         return job
 
     @asynccontextmanager
-    async def connection(self) -> AsyncIterator[asyncpg.Connection]:
+    async def connection(self) -> AsyncIterator[Connection]:
         """Always raises: there is no database behind a RecordingQueue."""
         raise ConfigurationError(
             "RecordingQueue has no pool, so inspection and administration "
@@ -207,4 +209,4 @@ class RecordingQueue(Queue):
             "against real PostgreSQL."
         )
         # Unreachable; @asynccontextmanager requires a generator.
-        yield cast("asyncpg.Connection", None)
+        yield cast("Connection", None)

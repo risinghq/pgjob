@@ -13,8 +13,9 @@ from collections.abc import AsyncIterator
 
 import asyncpg
 import pytest
+from asyncpg.pool import PoolConnectionProxy
 
-from rqueue import Admin, Queue, check_readiness
+from rqueue import Admin, Connection, Queue, check_readiness
 
 
 @pytest.fixture
@@ -27,13 +28,14 @@ async def single_slot_pool(admin_dsn: str) -> AsyncIterator[asyncpg.Pool]:
         created.terminate()
 
 
-def _abort_like_the_driver(connection: asyncpg.Connection) -> None:
+def _abort_like_the_driver(connection: Connection) -> None:
     """Abort the connection the way asyncpg does on a critical protocol error.
 
     The protocol closes its transport without going through the connection's
     own close, which is the state a restart leaves behind.
     """
-    connection._con._protocol.abort()
+    assert isinstance(connection, PoolConnectionProxy)
+    connection._con._protocol.abort()  # type: ignore[attr-defined]
 
 
 async def _slot_is_usable(pool: asyncpg.Pool) -> None:

@@ -14,7 +14,7 @@ from rqueue import migrations
 from rqueue.storage import Storage
 
 if TYPE_CHECKING:
-    import asyncpg
+    from rqueue.connection import ConnectionSource
 
 __all__ = ["Readiness", "check_readiness"]
 
@@ -54,7 +54,7 @@ class Readiness:
 
 
 async def check_readiness(
-    pool: asyncpg.Pool,
+    pool: ConnectionSource,
     *,
     schema: str = "task_queue",
     queue: str | None = None,

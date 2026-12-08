@@ -18,6 +18,7 @@ from typing import Any, Final
 
 import asyncpg
 
+from rqueue.connection import Connection
 from rqueue.cron import CronExpression, resolve_timezone
 from rqueue.database_errors import DATABASE_ERRORS, raise_if_permanent
 from rqueue.errors import ValidationError
@@ -186,7 +187,7 @@ class Scheduler:
         return created
 
     async def _reconcile_heartbeats(
-        self, connection: asyncpg.Connection, serving: list[str]
+        self, connection: Connection, serving: list[str]
     ) -> None:
         """Claim the queues this tick serves, then retract the ones it does not.
 
@@ -244,7 +245,7 @@ class Scheduler:
         schedule: Schedule,
         *,
         now: datetime | None = None,
-        connection: asyncpg.Connection | None = None,
+        connection: Connection | None = None,
     ) -> list[Job]:
         """Fire the due occurrences of one schedule."""
         if connection is None:
@@ -297,7 +298,7 @@ class Scheduler:
 
     async def fire_occurrence(
         self,
-        connection: asyncpg.Connection,
+        connection: Connection,
         *,
         schedule: Schedule,
         occurrence_at: datetime,

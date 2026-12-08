@@ -20,6 +20,7 @@ import asyncpg
 
 from rqueue import migrations
 from rqueue.admin import Admin
+from rqueue.connection import Connection
 from rqueue.errors import RqueueError
 from rqueue.health import check_readiness
 from rqueue.roles import Capability, provision_role
@@ -109,7 +110,7 @@ async def _run(args: argparse.Namespace) -> int:
         await connection.close()
 
 
-async def _dispatch(args: argparse.Namespace, connection: asyncpg.Connection) -> int:
+async def _dispatch(args: argparse.Namespace, connection: Connection) -> int:
     if args.command == "migrate":
         applied = await migrations.migrate(
             connection, schema=args.schema, target=args.target
@@ -194,13 +195,13 @@ class _SingleConnectionPool:
     would be ceremony without benefit.
     """
 
-    def __init__(self, connection: asyncpg.Connection) -> None:
+    def __init__(self, connection: Connection) -> None:
         self._connection = connection
 
     def acquire(self) -> _SingleConnectionPool:
         return self
 
-    async def __aenter__(self) -> asyncpg.Connection:
+    async def __aenter__(self) -> Connection:
         return self._connection
 
     async def __aexit__(self, *exc_info: object) -> None:

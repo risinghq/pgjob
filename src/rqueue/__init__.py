@@ -16,6 +16,7 @@ effects must be idempotent. rqueue does not offer exactly-once execution.
 from __future__ import annotations
 
 from rqueue.admin import Admin
+from rqueue.connection import Connection, ConnectionSource
 from rqueue.context import TaskContext
 from rqueue.cron import CronExpression
 from rqueue.errors import (
@@ -58,6 +59,8 @@ __all__ = [
     "Attempt",
     "CancelJob",
     "ConfigurationError",
+    "Connection",
+    "ConnectionSource",
     "CronExpression",
     "Job",
     "JobNotFound",
